@@ -72,20 +72,51 @@ describe('hexToHsl', () => {
   });
 });
 
+// WCAG contrast between two "H S% L%" colours.
+const hslToRgb = (hsl) => {
+  const [h, s, l] = hsl.replace(/%/g, '').split(' ').map(Number);
+  const a = (s / 100) * Math.min(l / 100, 1 - l / 100);
+  const f = (n) => { const k = (n + h / 30) % 12; return l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
+  return [f(0), f(8), f(4)];
+};
+const luminance = (hsl) => {
+  const c = (v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  const [r, g, b] = hslToRgb(hsl).map(c);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a, b) => {
+  const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+};
+const varOf = (css, mode, name) => {
+  const body = css.split(mode === 'light' ? ':root' : '.dark')[1].split('}')[0];
+  return body.match(new RegExp(`${name}: ([^;]+);`))?.[1];
+};
+const WHITE = '0 0% 100%';
+
 describe('brandThemeCss', () => {
   it('re-hues the light and dark themes to the brand colour', () => {
     const css = brandThemeCss('#2563eb');
-    assert.match(css, /:root\s*\{[^}]*--primary: 221 83% 50%;/);
-    assert.match(css, /:root\s*\{[^}]*--border: 221 20% 90%;/);
-    assert.match(css, /\.dark\s*\{[^}]*--background: 221 30% 8%;/);
-    assert.match(css, /\.dark\s*\{[^}]*--primary: 221 83% 53%;/); // already in the readable 45–60% range
+    assert.match(varOf(css, 'light', '--primary'), /^221 83% /);
+    assert.equal(varOf(css, 'light', '--border'), '221 12% 84%');
+    assert.equal(varOf(css, 'dark', '--background'), '221 30% 8%');
+    assert.match(varOf(css, 'dark', '--primary'), /^221 83% /);
   });
 
-  it('keeps buttons readable by clamping very light or dark brand colours', () => {
-    assert.match(brandThemeCss('#fde047'), /:root\s*\{[^}]*--primary: 50 98% 50%;/);
-    assert.match(brandThemeCss('#0b1d3a'), /:root\s*\{[^}]*--primary: 217 68% 25%;/);
-    assert.match(brandThemeCss('#0b1d3a'), /\.dark\s*\{[^}]*--primary: 217 68% 45%;/);
-  });
+  for (const hex of ['#2563eb', '#fde047', '#22d3ee', '#0b1d3a', '#ff0000', '#00ff00', '#0000ff', '#a855f7']) {
+    it(`keeps buttons and links readable for brand colour ${hex}`, () => {
+      const css = brandThemeCss(hex);
+      // Light: white text on the button (the same colour is used for links on the page).
+      assert.ok(contrast(WHITE, varOf(css, 'light', '--primary')) >= 4.5, 'light button');
+      // Dark: dark text on the button, and the colour as link text on dark cards.
+      assert.ok(contrast(varOf(css, 'dark', '--primary-foreground'), varOf(css, 'dark', '--primary')) >= 4.5, 'dark button');
+      assert.ok(contrast(varOf(css, 'dark', '--primary'), varOf(css, 'dark', '--card')) >= 4.5, 'dark link');
+      // The selected menu item, in both modes.
+      for (const mode of ['light', 'dark']) {
+        assert.ok(contrast(varOf(css, mode, '--sidebar-primary-foreground'), varOf(css, mode, '--sidebar-primary')) >= 4.5, `${mode} menu`);
+      }
+    });
+  }
 
   it('never touches the semantic success colour', () => {
     assert.doesNotMatch(brandThemeCss('#2563eb'), /--success/);

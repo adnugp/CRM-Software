@@ -277,7 +277,7 @@ const Settings: React.FC = () => {
                                                 <Shield className="h-5 w-5" />
                                                 Administrative Controls
                                             </CardTitle>
-                                            <CardDescription className="text-secondary font-medium">
+                                            <CardDescription className="text-muted-foreground font-medium">
                                                 Manage system users, access roles, and platform portals.
                                             </CardDescription>
                                         </div>

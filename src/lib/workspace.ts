@@ -90,25 +90,64 @@ export function hexToHsl(hex: string | undefined): string | null {
   return `${h} ${Math.round(s * 100)}% ${Math.round(l * 100)}%`;
 }
 
-const clamp = (n: number, min: number, max: number) => Math.min(Math.max(n, min), max);
+// WCAG relative luminance of an HSL colour (h in degrees, s and l in 0-100).
+function luminance(h: number, s: number, l: number): number {
+  const a = (s / 100) * Math.min(l / 100, 1 - l / 100);
+  const channel = (n: number) => {
+    const k = (n + h / 30) % 12;
+    const v = l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(0) + 0.7152 * channel(8) + 0.0722 * channel(4);
+}
+const contrast = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+
+// Aim a little above the 4.5:1 WCAG AA minimum so rounding never drops below it.
+const READABLE = 4.6;
+
+/** The lightest shade of the hue (at most `start`) that white text is readable on. */
+function darkEnoughForWhite(h: number, s: number, start: number): number {
+  let l = start;
+  while (l > 5 && contrast(1, luminance(h, s, l)) < READABLE) l -= 1;
+  return l;
+}
+
+/** The darkest shade of the hue (at least `start`) readable against a dark colour. */
+function lightEnoughOn(h: number, s: number, start: number, darkLum: number): number {
+  let l = start;
+  while (l < 95 && contrast(luminance(h, s, l), darkLum) < READABLE) l += 1;
+  return l;
+}
 
 /**
  * CSS that re-themes the app to a company's brand colour, for both light and
  * dark mode. The default theme (src/index.css) is tinted with one hue; this
  * swaps that hue for the brand's while keeping each variable's designed
- * saturation/lightness. The primary colour keeps the brand's saturation, with
- * lightness clamped so white button text stays readable. `--success` is left
+ * saturation/lightness. The primary colour keeps the brand's hue and
+ * saturation; its lightness is moved just enough to stay readable (white text
+ * on it in light mode, dark text on it in dark mode), because the same
+ * lightness is much brighter for yellow than for blue. `--success` is left
  * alone: it means "done", not "brand". Returns '' for an invalid colour.
  */
 export function brandThemeCss(hex: string | undefined): string {
   const hsl = hexToHsl(hex);
   if (!hsl) return '';
-  const [h, sPct, lPct] = hsl.split(' ');
+  const [hStr, sPct, lPct] = hsl.split(' ');
+  const h = Number(hStr);
+  const sNum = parseInt(sPct, 10);
   const s = sPct;
   const l = parseInt(lPct, 10);
-  const lightPrimary = `${h} ${s} ${clamp(l, 25, 50)}%`;
-  const darkPrimary = `${h} ${s} ${clamp(l, 45, 60)}%`;
-  const sidebarPrimary = `${h} ${s} 55%`;
+
+  // Dark text used on bright brand colours, and the dark card behind links.
+  const darkText = `${h} 50% 7%`;
+  const darkTextLum = luminance(h, 50, 7);
+  const darkCardLum = luminance(h, 25, 12);
+
+  const lightL = darkEnoughForWhite(h, sNum, Math.min(l, 50));
+  const lightPrimary = `${h} ${s} ${lightL}%`;
+  const darkL = lightEnoughOn(h, sNum, Math.min(Math.max(l, 45), 60), Math.max(darkTextLum, darkCardLum));
+  const darkPrimary = `${h} ${s} ${darkL}%`;
+  const sidebarPrimary = `${h} ${s} ${lightEnoughOn(h, sNum, 55, darkTextLum)}%`;
 
   const light: Record<string, string> = {
     '--primary': lightPrimary,
@@ -116,15 +155,16 @@ export function brandThemeCss(hex: string | undefined): string {
     '--secondary': `${h} 30% 94%`,
     '--muted': `${h} 20% 96%`,
     '--accent': `${h} 60% 92%`,
-    '--accent-foreground': `${h} 71% 30%`,
-    '--border': `${h} 20% 90%`,
-    '--input': `${h} 20% 90%`,
+    '--accent-foreground': `${h} 72% 24%`,
+    '--border': `${h} 12% 84%`,
+    '--input': `${h} 10% 72%`,
     '--sidebar-background': `${h} 40% 18%`,
     '--sidebar-primary': sidebarPrimary,
+    '--sidebar-primary-foreground': darkText,
     '--sidebar-accent': `${h} 40% 25%`,
     '--sidebar-border': `${h} 30% 25%`,
     '--sidebar-ring': sidebarPrimary,
-    '--gradient-primary': `linear-gradient(135deg, hsl(${lightPrimary}) 0%, hsl(${h} ${s} ${clamp(l, 25, 50) - 10}%) 100%)`,
+    '--gradient-primary': `linear-gradient(135deg, hsl(${lightPrimary}) 0%, hsl(${h} ${s} ${Math.max(lightL - 6, 5)}%) 100%)`,
     '--gradient-card': `linear-gradient(180deg, hsl(0 0% 100%) 0%, hsl(${h} 30% 98%) 100%)`,
     '--gradient-sidebar': `linear-gradient(180deg, hsl(${h} 40% 18%) 0%, hsl(${h} 45% 12%) 100%)`,
   };
@@ -133,16 +173,19 @@ export function brandThemeCss(hex: string | undefined): string {
     '--card': `${h} 25% 12%`,
     '--popover': `${h} 25% 12%`,
     '--primary': darkPrimary,
+    '--primary-foreground': darkText,
     '--ring': darkPrimary,
     '--secondary': `${h} 25% 18%`,
     '--muted': `${h} 20% 18%`,
     '--muted-foreground': `${h} 10% 60%`,
     '--accent': `${h} 30% 20%`,
     '--accent-foreground': `${h} 60% 70%`,
-    '--border': `${h} 20% 20%`,
-    '--input': `${h} 20% 20%`,
+    '--border': `${h} 20% 22%`,
+    '--input': `${h} 15% 32%`,
+    '--gradient-primary': `linear-gradient(135deg, hsl(${darkPrimary}) 0%, hsl(${h} ${s} ${Math.min(darkL + 6, 95)}%) 100%)`,
     '--sidebar-background': `${h} 35% 10%`,
     '--sidebar-primary': sidebarPrimary,
+    '--sidebar-primary-foreground': darkText,
     '--sidebar-accent': `${h} 30% 18%`,
     '--sidebar-border': `${h} 25% 18%`,
     '--sidebar-ring': sidebarPrimary,
