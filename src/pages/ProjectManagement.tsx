@@ -42,6 +42,7 @@ import {
 } from 'recharts';
 import MainLayout from '@/components/layout/MainLayout';
 import PageHeader from '@/components/ui/PageHeader';
+import PageHelp from '@/components/help/PageHelp';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
@@ -566,6 +567,7 @@ const ProjectManagement: React.FC = () => {
                             </>
                         )}
                     </div>
+                    <PageHelp />
                 </div>
                 <div className="flex items-center gap-3">
                     <StatusBadge status={project.status} variant="project" />

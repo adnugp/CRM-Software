@@ -1,4 +1,5 @@
 import React from 'react';
+import PageHelp from '@/components/help/PageHelp';
 
 interface PageHeaderProps {
   title: string;
@@ -14,6 +15,8 @@ const PageHeader: React.FC<PageHeaderProps> = ({ title, description, action }) =
         {description && (
           <p className="mt-1 text-sm text-muted-foreground">{description}</p>
         )}
+        {/* "How this page works" guide, when this page has one. */}
+        <PageHelp />
       </div>
       {action && <div>{action}</div>}
     </div>
