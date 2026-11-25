@@ -575,7 +575,7 @@ const Settings: React.FC = () => {
                                         </div>
                                     </div>
                                     <div className="flex justify-end pt-4">
-                                        <Button type="submit" className="gradient-primary text-white" disabled={isUpdatingProfile}>
+                                        <Button type="submit" className="gradient-primary text-primary-foreground" disabled={isUpdatingProfile}>
                                             {isUpdatingProfile ? 'Saving...' : 'Update Profile'}
                                         </Button>
                                     </div>
@@ -718,7 +718,7 @@ const Settings: React.FC = () => {
                                                     </div>
                                                 </div>
                                                 <DialogFooter>
-                                                    <Button type="submit" className="gradient-primary text-white w-full" disabled={isChangingPassword}>
+                                                    <Button type="submit" className="gradient-primary text-primary-foreground w-full" disabled={isChangingPassword}>
                                                         {isChangingPassword ? "Updating..." : "Update Security Credentials"}
                                                     </Button>
                                                 </DialogFooter>

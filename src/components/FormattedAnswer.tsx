@@ -19,7 +19,7 @@ export const FormattedAnswer: React.FC<{ text: string }> = ({ text }) => {
           const [name, ...rest] = body.split(' — ');
           return (
             <div key={i} className="flex gap-2">
-              <span className="text-green-500 select-none leading-relaxed">•</span>
+              <span className="text-primary select-none leading-relaxed">•</span>
               <span>
                 <span className="font-semibold text-gray-900">{name}</span>
                 {rest.length > 0 && <span className="text-gray-600"> — {rest.join(' — ')}</span>}

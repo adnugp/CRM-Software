@@ -570,7 +570,7 @@ const ProjectManagement: React.FC = () => {
                 <div className="flex items-center gap-3">
                     <StatusBadge status={project.status} variant="project" />
                     {!isClient && (
-                        <Button className="gradient-primary text-white" onClick={() => setTaskFormOpen(true)}>
+                        <Button className="gradient-primary text-primary-foreground" onClick={() => setTaskFormOpen(true)}>
                             <Plus className="h-4 w-4 mr-2" />
                             Add Task
                         </Button>
@@ -872,7 +872,7 @@ const ProjectManagement: React.FC = () => {
                                 <CardTitle>Task Distribution</CardTitle>
                                 <CardDescription>Manage and monitor team productivity</CardDescription>
                             </div>
-                            <Button size="sm" className="gradient-primary" onClick={() => setTaskFormOpen(true)}>
+                            <Button size="sm" className="gradient-primary text-primary-foreground" onClick={() => setTaskFormOpen(true)}>
                                 <Plus className="h-4 w-4 mr-2" />
                                 Add Task
                             </Button>

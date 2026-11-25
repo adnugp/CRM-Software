@@ -192,7 +192,7 @@ const ProjectCostForm: React.FC<ProjectCostFormProps> = ({
                             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                                 Cancel
                             </Button>
-                            <Button type="submit" className="gradient-primary text-white" disabled={form.formState.isSubmitting}>
+                            <Button type="submit" className="gradient-primary text-primary-foreground" disabled={form.formState.isSubmitting}>
                                 {isEditing ? 'Update Expense' : 'Add Expense'}
                             </Button>
                         </div>

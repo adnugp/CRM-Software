@@ -53,7 +53,8 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
             onDismiss={dismissAnnouncement}
           />
         )}
-        <div className="p-4 lg:p-6 min-h-full">
+        {/* Extra space at the bottom so the chat button never covers the last item. */}
+        <div className="p-4 pb-24 lg:p-6 lg:pb-24 min-h-full">
           {children}
         </div>
       </main>

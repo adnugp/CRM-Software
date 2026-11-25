@@ -64,7 +64,8 @@ const Dashboard: React.FC = () => {
           title={isClient ? `Welcome, ${user?.company} Team` : `Welcome back, ${user?.name?.split(' ')[0] || 'User'}!`}
           description={isClient ? "Real-time overview of your active projects and strategic milestones." : "Here's what's happening with your business today."}
         />
-        <div className="flex items-center gap-2">
+        {/* Phones already show the bell in the top bar. */}
+        <div className="hidden lg:flex items-center gap-2">
           <NotificationCenter />
         </div>
       </div>

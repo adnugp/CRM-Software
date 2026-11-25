@@ -244,7 +244,7 @@ const ProjectTaskForm: React.FC<ProjectTaskFormProps> = ({
                             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                                 Cancel
                             </Button>
-                            <Button type="submit" className="gradient-primary text-white min-w-[120px]" disabled={form.formState.isSubmitting}>
+                            <Button type="submit" className="gradient-primary text-primary-foreground min-w-[120px]" disabled={form.formState.isSubmitting}>
                                 {isEditing ? 'Update Task' : 'Add Task'}
                             </Button>
                         </DialogFooter>

@@ -25,7 +25,7 @@ const AnnouncementBanner: React.FC<AnnouncementBannerProps> = ({
   const iconMap = {
     info: 'text-primary',
     warning: 'text-amber-500',
-    success: 'text-green-500',
+    success: 'text-success',
   };
 
   return (
