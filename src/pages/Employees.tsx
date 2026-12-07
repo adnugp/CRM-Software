@@ -236,7 +236,8 @@ const Employees: React.FC = () => {
                   <TableCell>
                     <StatusBadge status={employee.status} variant="employee" />
                   </TableCell>
-                  <TableCell>
+                  {/* The buttons here open their own dialogs, not the row's details. */}
+                  <TableCell onClick={e => e.stopPropagation()}>
                     <div className="flex items-center gap-1">
                       <Button variant="outline" size="sm" onClick={() => handleEdit(employee)}>
                         <Pencil className="h-4 w-4" />
