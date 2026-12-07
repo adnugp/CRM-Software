@@ -2,7 +2,7 @@
 // Run: npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { employeeSync, newEmployeeRecord, projectTeamIds } from '../../src/lib/team.ts';
+import { employeeMerges, employeeSync, newEmployeeRecord, projectTeamIds, reassignTasks, swapId } from '../../src/lib/team.ts';
 
 const people = [
   { id: 'u1', name: 'Aisha', email: 'aisha@a.test', role: 'admin' },
@@ -45,4 +45,44 @@ test('a project team is the lead, task assignees and members, each once', () => 
     ['u1', 'u2', 'e9'],
   );
   assert.deepEqual(projectTeamIds({}), []);
+});
+
+// ---- Merging a hand-added record into the login's record ----------------
+
+const login = { id: 'u2', userId: 'u2', name: 'Priya', email: 'Priya@A.test ', department: '', position: 'Lead', phone: '', joinDate: '2026-12-01' };
+const hand = { id: 'e5', name: 'Priya K', email: 'priya@a.test', department: 'Civil', position: 'Engineer', phone: '050', joinDate: '2024-03-01' };
+
+test('merges a hand-added record into the login with the same email', () => {
+  assert.deepEqual(employeeMerges([login, hand]), [
+    { fromId: 'e5', toId: 'u2', fill: { department: 'Civil', phone: '050', joinDate: '2024-03-01' } },
+  ]);
+});
+
+test('never merges records with no email or no matching login', () => {
+  assert.deepEqual(employeeMerges([{ ...login, email: '' }, { ...hand, email: '' }]), []);
+  assert.deepEqual(employeeMerges([login, { ...hand, email: 'someone@else.test' }]), []);
+  assert.deepEqual(employeeMerges([hand]), []);
+});
+
+test('one merge per login per run, smallest id first', () => {
+  const merges = employeeMerges([login, { ...hand, id: 'e7' }, { ...hand, id: 'e3' }]);
+  assert.deepEqual(merges.map(m => m.fromId), ['e3']);
+});
+
+test('no fill when nothing would change', () => {
+  const full = { ...login, department: 'Civil', phone: '050', joinDate: '2024-03-01' };
+  assert.deepEqual(employeeMerges([full, hand]), [{ fromId: 'e5', toId: 'u2', fill: {} }]);
+});
+
+test('swapId replaces without duplicates', () => {
+  assert.deepEqual(swapId(['a', 'e5', 'u2'], 'e5', 'u2'), ['a', 'u2']);
+  assert.deepEqual(swapId(['e5', 'a'], 'e5', 'u2'), ['u2', 'a']);
+  assert.deepEqual(swapId(undefined, 'e5', 'u2'), []);
+});
+
+test('reassignTasks moves only the old id', () => {
+  const tasks = [{ id: 't1', assignedTo: 'e5', name: 'Survey' }, { id: 't2', assignedTo: 'x' }, { id: 't3' }];
+  assert.deepEqual(reassignTasks(tasks, 'e5', 'u2'), [
+    { id: 't1', assignedTo: 'u2', name: 'Survey' }, { id: 't2', assignedTo: 'x' }, { id: 't3' },
+  ]);
 });
