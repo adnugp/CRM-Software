@@ -12,8 +12,8 @@ import {
   addFile, updateFile, deleteFile, setEmployee
 } from '@/services/firestore';
 import type { ListChange } from '@/lib/project-lists';
-import { employeeSync, newEmployeeRecord } from '@/lib/team';
-import { Project, ProjectCost, Tender, Employee, Registration, Payment, Subscription, Partner, FileRecord } from '@/types';
+import { employeeMerges, employeeSync, newEmployeeRecord, reassignTasks, swapId } from '@/lib/team';
+import { Project, ProjectCost, ProjectTask, Tender, Employee, Registration, Payment, Subscription, Partner, FileRecord } from '@/types';
 import { useAuth } from '@/contexts/AuthContext';
 import { useWorkspace } from '@/contexts/WorkspaceContext';
 import { nextProjectNumber } from '@/lib/workspace';
@@ -240,6 +240,44 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         .catch(error => console.error(`Could not update employee ${change.id}:`, error));
     }
   }, [allUsers, employees, loading.employees, workspaceId, canWrite, userRole]);
+
+  // Someone added by hand who later joins has two records: theirs from the
+  // login and the hand-added one. Admins' and managers' sessions fold the
+  // hand-added one into the login's (see employeeMerges), moving projects,
+  // tasks, tenders and registrations over before deleting it. `merging`
+  // holds the old ids already started, so re-runs never repeat one; a failed
+  // merge is dropped from it and tried again on the next run.
+  const merging = useRef(new Set<string>());
+  useEffect(() => {
+    if (!workspaceId || !canWrite || !['admin', 'manager'].includes(userRole || '')) return;
+    if (loading.employees || loading.projects || loading.tenders || loading.registrations) return;
+    for (const merge of employeeMerges(employees)) {
+      if (merging.current.has(merge.fromId)) continue;
+      merging.current.add(merge.fromId);
+      const { fromId, toId, fill } = merge;
+      const moves: Promise<void>[] = [
+        ...projects.flatMap(project => [
+          ...(project.assignedTo === fromId ? [updateProject(workspaceId, project.id, { assignedTo: toId })] : []),
+          ...(project.teamMembers?.includes(fromId)
+            ? [changeListOnRecord<string>(workspaceId, 'projects', project.id, 'teamMembers', list => swapId(list, fromId, toId))]
+            : []),
+          ...(project.tasks?.some(task => task.assignedTo === fromId)
+            ? [changeListOnRecord<ProjectTask>(workspaceId, 'projects', project.id, 'tasks', list => reassignTasks(list, fromId, toId))]
+            : []),
+        ]),
+        ...tenders.filter(t => t.assignedTo === fromId).map(t => updateTender(workspaceId, t.id, { assignedTo: toId })),
+        ...registrations.filter(r => r.assignedTo === fromId).map(r => updateRegistration(workspaceId, r.id, { assignedTo: toId })),
+      ];
+      Promise.all(moves)
+        .then(() => (Object.keys(fill).length ? updateEmployee(workspaceId, toId, fill) : undefined))
+        .then(() => deleteEmployee(workspaceId, fromId))
+        .catch(error => {
+          merging.current.delete(fromId);
+          console.error(`Could not merge employee ${fromId} into ${toId}:`, error);
+        });
+    }
+  }, [employees, projects, tenders, registrations, loading.employees, loading.projects, loading.tenders, loading.registrations,
+      workspaceId, canWrite, userRole]);
 
   const organizationIdFor = (clientId?: string) =>
     allUsers.find(u => u.id === normalizeOptionalId(clientId))?.organizationId || '';
