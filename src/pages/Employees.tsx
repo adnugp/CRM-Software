@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import LoadError from '@/components/ui/LoadError';
-import { Phone, Calendar, Briefcase, UserCheck, Pencil, Trash2, Eye, Mail, Building } from 'lucide-react';
+import { Phone, Calendar, Briefcase, UserCheck, UserPlus, Pencil, Trash2, Eye, Mail, Building } from 'lucide-react';
 import { Navigate } from 'react-router-dom';
 import MainLayout from '@/components/layout/MainLayout';
 import PageHeader from '@/components/ui/PageHeader';
@@ -13,6 +13,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
+import { useWorkspace } from '@/contexts/WorkspaceContext';
+import InviteEmployeeDialog from '@/components/employees/InviteEmployeeDialog';
 import { Employee } from '@/types';
 import { toast } from '@/hooks/use-toast';
 
@@ -25,6 +27,8 @@ const Employees: React.FC = () => {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [employeeToDelete, setEmployeeToDelete] = useState<Employee | null>(null);
   const [detailEmployee, setDetailEmployee] = useState<Employee | null>(null);
+  const [inviting, setInviting] = useState<Employee | null>(null);
+  const { access } = useWorkspace();
 
   // Hooks must run on every render, so compute before any early return.
   const filteredEmployees = useMemo(() => {
@@ -41,6 +45,13 @@ const Employees: React.FC = () => {
   if (user?.role !== 'admin' && user?.role !== 'manager') {
     return <Navigate to="/" replace />;
   }
+
+  // Admins can invite someone added by hand who has an email and no login yet.
+  const canInvite = (employee: Employee) => {
+    const email = (employee.email || '').trim().toLowerCase();
+    return user?.role === 'admin' && access.canWrite && !employee.userId && !!email
+      && !allUsers.some(u => (u.email || '').toLowerCase() === email);
+  };
 
   const activeCount = employeesList.filter(e => e.status === 'active').length;
   const departments = [...new Set(employeesList.map(e => e.department))];
@@ -230,6 +241,11 @@ const Employees: React.FC = () => {
                       <Button variant="outline" size="sm" onClick={() => handleEdit(employee)}>
                         <Pencil className="h-4 w-4" />
                       </Button>
+                      {canInvite(employee) && (
+                        <Button variant="outline" size="sm" onClick={() => setInviting(employee)} aria-label={`Invite ${employee.name} to sign in`} title="Invite to sign in">
+                          <UserPlus className="h-4 w-4" />
+                        </Button>
+                      )}
                       {employee.userId && allUsers.some(u => u.id === employee.id) ? (
                         // Linked to a login: remove the person in Settings → Team instead.
                         <span className="px-2 text-[10px] font-medium uppercase text-muted-foreground" title="Has a login: remove them in Settings → Team">Login</span>
@@ -252,6 +268,8 @@ const Employees: React.FC = () => {
           </div>
         )}
       </div>
+
+      <InviteEmployeeDialog employee={inviting} onOpenChange={open => !open && setInviting(null)} />
 
       <EmployeeForm
         open={formOpen}

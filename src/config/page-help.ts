@@ -208,7 +208,7 @@ const ENTRIES: HelpEntry[] = [
       steps: [
         'Everyone who signs in to the app appears here automatically, marked "Login".',
         'Click "Add Employee" for staff who do not use the app, such as site workers.',
-        'Adding someone here does not give them a login. To let them sign in, invite them from Settings → Team.',
+        'Adding someone here does not give them a login. To let them sign in, an admin clicks the invite button on their row and sends them the link. When they join, their two records become one.',
         'Open an employee to fill in their department, position and phone.',
       ],
     },
