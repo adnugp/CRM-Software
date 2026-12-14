@@ -17,6 +17,12 @@ date approaches, so no tender is missed.
 - Reminder emails 7 days, 3 days and 1 day before the closing date.
 - Sent through the **Firebase Blaze plan** (Cloud Functions), from a **company
   mailbox** (Google Workspace, SMTP with an app password).
+- **Every company on the CRM** gets these emails, not only Grow Plus. All are
+  sent from the one company mailbox, with the sender name
+  `"{Workspace name} CRM"`. (User's answer, knowing partners' staff will see
+  emails from that mailbox and all share Google's ~2,000/day limit.)
+- **Bulk uploads send one summary email per person**, listing the tenders
+  assigned to them in that upload, instead of one email per tender.
 
 ## Goals
 
@@ -79,6 +85,16 @@ Inactive hand-added employees get no email.
   the tender was created with them, or the slot changed to them. Saving
   without changing the assignee sends nothing. Moving someone from slot 1 to
   slot 2 (still assigned) sends nothing.
+- **Tenders created by a bulk upload** (`fromUpload: true`, set by the upload)
+  send nothing from this trigger; the upload summary covers them. Later edits
+  to such a tender follow the normal rules.
+- **Employee merges send nothing** (Claude's call: it is the same person, just
+  moving from a hand-added record to their login). The website's merge adds
+  `mergedFrom: {old employee id}` to the tender change; when a slot's old
+  value equals `mergedFrom`, that slot is skipped. A later genuine
+  re-assignment has a different old value, so it sends.
+- **Assigning a tender to yourself still sends** (Claude's call: simpler and
+  harmless; it needs no record of who saved the tender).
 - If the same person is in both slots, one email.
 - Deleted tenders send nothing.
 - Any status, including Awarded or Cancelled, still sends (they were assigned).
@@ -118,12 +134,21 @@ name, entity, platform, closing date (e.g. "Thu 24 Dec 2026"), status,
 who else is assigned, and a link `https://crm-gpt-2026.web.app/tenders?tender={id}`.
 From: `"{Workspace name} CRM" <company mailbox>`.
 
-### Bulk uploads
+### Bulk uploads: one summary per person
 
-An upload of many tenders makes one assignment email per tender per person.
-**Builder's call, recommended:** if one person gets more than 3 assignment
-emails from the same workspace within 2 minutes, send one combined email
-listing the tenders instead (see open questions).
+- The upload saves tenders with `fromUpload: true`, then writes one request
+  document `workspaces/{ws}/mailRequests/{id}` = `{ kind: 'upload-summary',
+  tenderIds: [...], createdAt }`.
+- A function on that document's creation groups the tenders by assigned
+  person (both slots) and sends each person one email: subject
+  `{N} tenders assigned to you` (or the single-tender subject when N = 1),
+  listing number, name, entity and closing date for each, closest closing
+  date first, with one link to the Tenders page.
+- mailLog id `{ws}_upload_{requestId}_{personId}` keeps it to one send.
+- If writing the request fails, the tenders are still saved; nobody is
+  emailed for that upload, and the upload message says so.
+- Firestore rules must let members create `mailRequests` but not read or
+  change them afterwards.
 
 ### Secrets
 
@@ -134,6 +159,9 @@ enters the password themselves; Claude never handles it.
 ### Website changes
 
 - `/tenders?tender={id}` opens that tender's details box (for the email link).
+- Upload dialog: save with `fromUpload: true` and write the summary request.
+- Employee merge (`tenderReassignment`): add `mergedFrom`.
+- Firestore rules: `mailRequests` create-only for members (rules deploy needed).
 - Employees page: no change needed; the email field already exists. The upload
   check screen and the form keep working as now.
 
@@ -164,6 +192,9 @@ enters the password themselves; Claude never handles it.
 - HTML styling of the email (simple, readable on phones).
 - Logging and how failures are retried (Functions v2 retry on the trigger).
 
-## Open questions for the user
+## Settled after the builder check
 
-(Filled after the builder check.)
+- Every company gets emails (user).
+- Uploads send one summary per person (user).
+- Merges send nothing; self-assignment sends (Claude's calls, above).
+- Before emailing a login, check it still belongs to that workspace (builder).
