@@ -7,7 +7,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { logger, setGlobalOptions } from 'firebase-functions/v2';
 import { onDocumentCreated, onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
-import { assignedMail, newAssignees, sendOnce, sendToEach, uploadSummaryMail, type TenderData } from './mail-logic.js';
+import { assignedMail, isDocId, newAssignees, sendOnce, sendToEach, uploadSummaryMail, type TenderData } from './mail-logic.js';
 import { SECRETS, appUrl, claim, deliverer, release, senderName } from './delivery.js';
 import { recipient } from './recipients.js';
 import { runReminders } from './reminders.js';
@@ -51,13 +51,14 @@ export const onMailRequestCreated = onDocumentCreated(
     const request = event.data?.data();
     if (!request || request.kind !== 'upload-summary' || !Array.isArray(request.tenderIds)) return;
     const { ws, requestId } = event.params;
-    const ids = [...new Set((request.tenderIds as unknown[]).filter((id): id is string => typeof id === 'string' && !!id))];
+    // Only plain ids: a malformed one would break the path and retry for days.
+    const ids = [...new Set((request.tenderIds as unknown[]).filter(isDocId))].slice(0, 2000);
     const snaps = await Promise.all(ids.map(id => db.doc(`workspaces/${ws}/tenders/${id}`).get()));
     const byPerson = new Map<string, (TenderData & { id: string })[]>();
     for (const snap of snaps) {
       if (!snap.exists) continue;
       const tender = { ...(snap.data() as TenderData), id: snap.id };
-      for (const personId of new Set([tender.assignedTo, tender.assignedTo2].filter((id): id is string => !!id))) {
+      for (const personId of new Set([tender.assignedTo, tender.assignedTo2].filter(isDocId))) {
         byPerson.set(personId, [...(byPerson.get(personId) ?? []), tender]);
       }
     }

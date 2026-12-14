@@ -1,5 +1,5 @@
 import type { Firestore } from 'firebase-admin/firestore';
-import { canEmail } from './mail-logic.js';
+import { canEmail, isDocId } from './mail-logic.js';
 
 export type Recipient = { name: string; email: string };
 
@@ -9,6 +9,7 @@ export type Recipient = { name: string; email: string };
  * another company, an inactive hand-added employee, or no email address.
  */
 export async function recipient(db: Firestore, ws: string, personId: string): Promise<Recipient | null> {
+  if (!isDocId(ws) || !isDocId(personId)) return null;
   const [employeeSnap, userSnap] = await Promise.all([
     db.doc(`workspaces/${ws}/employees/${personId}`).get(),
     db.doc(`users/${personId}`).get(),

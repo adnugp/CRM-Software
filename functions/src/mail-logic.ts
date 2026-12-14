@@ -23,6 +23,15 @@ export type TenderData = {
 
 export type Mail = { subject: string; text: string; html: string };
 
+/**
+ * A plain Firestore record id (letters, digits, - and _), safe to put in a
+ * document path. Tender fields are typed by people, so anything else (a "/",
+ * "..", spaces) is treated as no one rather than breaking a path.
+ */
+export function isDocId(id: unknown): id is string {
+  return typeof id === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(id) && !/^__.*__$/.test(id);
+}
+
 type Slot = 'assignedTo' | 'assignedTo2';
 const SLOTS: Slot[] = ['assignedTo', 'assignedTo2'];
 
@@ -38,7 +47,7 @@ export function newAssignees(before: TenderData | null, after: TenderData | null
   const result: string[] = [];
   for (const slot of SLOTS) {
     const id = after[slot];
-    if (!id || already.has(id) || result.includes(id)) continue;
+    if (!isDocId(id) || already.has(id) || result.includes(id)) continue;
     if (before && after.mergedFrom && before[slot] === after.mergedFrom) continue;
     result.push(id);
   }

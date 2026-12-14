@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  assignedMail, canEmail, formatClosingDate, sendToEach, newAssignees, reminderMail, reminderStage,
+  assignedMail, canEmail, formatClosingDate, isDocId, sendToEach, newAssignees, reminderMail, reminderStage,
   sendOnce, todayInDubai, uploadSummaryMail,
 } from '../../functions/src/mail-logic.ts';
 
@@ -106,4 +106,13 @@ test('sendToEach tries everyone, then reports failures', async () => {
   assert.deepEqual(done, ['a', 'c']);
   await sendToEach(['x'], async p => { done.push(p); });
   assert.deepEqual(done, ['a', 'c', 'x']);
+});
+
+test('isDocId accepts only plain record ids', () => {
+  for (const ok of ['emp-reg-1', 'z7Ku5QXwdK6XUeJDPczjblEIqybR', 'tnd_1']) assert.equal(isDocId(ok), true, ok);
+  for (const bad of ['', 'a/b', '../x', '..', '.', 'x y', '__x__', 'a'.repeat(200), undefined, 5]) assert.equal(isDocId(bad), false, String(bad));
+});
+
+test('newAssignees ignores malformed ids', () => {
+  assert.deepEqual(newAssignees(null, { assignedTo: 'a/b', assignedTo2: 'ok' }), ['ok']);
 });

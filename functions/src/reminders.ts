@@ -1,6 +1,6 @@
 import { logger } from 'firebase-functions/v2';
 import type { Firestore } from 'firebase-admin/firestore';
-import { reminderMail, reminderStage, sendOnce, todayInDubai, type TenderData } from './mail-logic.js';
+import { isDocId, reminderMail, reminderStage, sendOnce, todayInDubai, type TenderData } from './mail-logic.js';
 import { appUrl, claim, deliverer, release, senderName } from './delivery.js';
 import { recipient } from './recipients.js';
 
@@ -19,9 +19,10 @@ export async function runReminders(db: Firestore, now: Date): Promise<{ sent: nu
     for (const doc of tenders.docs) {
       const tender = doc.data() as TenderData;
       const stage = reminderStage(tender, today);
-      if (!stage) continue;
+      // The closing date goes into the log id, so it must be a plain date.
+      if (!stage || !/^\d{4}-\d{2}-\d{2}$/.test(tender.deadline ?? '')) continue;
       from ??= await senderName(db, ws.id);
-      const people = [...new Set([tender.assignedTo, tender.assignedTo2].filter((id): id is string => !!id))];
+      const people = [...new Set([tender.assignedTo, tender.assignedTo2].filter(isDocId))];
       for (const personId of people) {
         const person = await recipient(db, ws.id, personId);
         if (!person) {
