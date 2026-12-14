@@ -1,0 +1,144 @@
+/**
+ * Tender email rules and text. No imports, so the root unit tests can load
+ * this file directly (npm run test:unit → tests/unit/tender-mail.test.mjs).
+ * Design: docs/superpowers/specs/2026-12-14-tender-emails-design.md
+ */
+
+export type TenderData = {
+  name?: string;
+  rfqCode?: string;
+  company?: string;
+  portal?: string;
+  deadline?: string;
+  status?: string;
+  assignedTo?: string;
+  assignedTo2?: string;
+  assignedToName?: string;
+  assignedTo2Name?: string;
+  /** Set by the bulk upload: its summary email covers the tender. */
+  fromUpload?: boolean;
+  /** Set by an employee merge: the old employee id that was replaced. */
+  mergedFrom?: string;
+};
+
+export type Mail = { subject: string; text: string; html: string };
+
+type Slot = 'assignedTo' | 'assignedTo2';
+const SLOTS: Slot[] = ['assignedTo', 'assignedTo2'];
+
+/**
+ * People who have just been given the tender: on creation (unless it came
+ * from a bulk upload), or when a slot changes to someone not already
+ * assigned. Slot swaps and employee merges send nothing.
+ */
+export function newAssignees(before: TenderData | null, after: TenderData | null): string[] {
+  if (!after) return [];
+  if (!before && after.fromUpload) return [];
+  const already = new Set(before ? SLOTS.map(s => before[s]).filter(Boolean) : []);
+  const result: string[] = [];
+  for (const slot of SLOTS) {
+    const id = after[slot];
+    if (!id || already.has(id) || result.includes(id)) continue;
+    if (before && after.mergedFrom && before[slot] === after.mergedFrom) continue;
+    result.push(id);
+  }
+  return result;
+}
+
+/** Today's date (YYYY-MM-DD) in the Dubai calendar. */
+export function todayInDubai(now: Date): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+}
+
+function daysUntil(iso: string, today: string): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+  return Math.round((Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
+}
+
+/** 7, 3 or 1 when a Running tender is exactly that many days from closing. */
+export function reminderStage(tender: TenderData, today: string): 7 | 3 | 1 | null {
+  if (tender.status !== 'running' || !tender.deadline) return null;
+  const days = daysUntil(tender.deadline, today);
+  return days === 7 || days === 3 || days === 1 ? days : null;
+}
+
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "Thu 24 Dec 2026", or "—" when there is no date. */
+export function formatClosingDate(iso: string | undefined): string {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '—';
+  const d = new Date(`${iso}T00:00:00Z`);
+  return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
+
+const escape = (value: string) =>
+  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+const tenderLink = (appUrl: string, id: string) => `${appUrl}/tenders?tender=${encodeURIComponent(id)}`;
+
+function details(t: TenderData): [string, string][] {
+  const team = [t.assignedToName, t.assignedTo2Name].filter(Boolean).join(', ');
+  return [
+    ['Tender number', t.rfqCode || '—'],
+    ['Tender name', t.name || '—'],
+    ['Entity', t.company || '—'],
+    ['Platform', t.portal || '—'],
+    ['Closing date', formatClosingDate(t.deadline)],
+    ['Assigned', team || '—'],
+  ];
+}
+
+function build(subject: string, person: string, intro: string, rows: [string, string][], link: string, linkText: string): Mail {
+  const text = [
+    `Hello ${person},`, '', intro, '',
+    ...rows.map(([k, v]) => `${k}: ${v}`), '',
+    `${linkText}: ${link}`,
+  ].join('\n');
+  const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#111">
+<p>Hello ${escape(person)},</p>
+<p>${escape(intro)}</p>
+<table style="border-collapse:collapse">${rows.map(([k, v]) =>
+    `<tr><td style="padding:4px 12px 4px 0;color:#555">${escape(k)}</td><td style="padding:4px 0">${escape(v)}</td></tr>`).join('')}</table>
+<p><a href="${escape(link)}">${escape(linkText)}</a></p>
+</div>`;
+  return { subject, text, html };
+}
+
+export function assignedMail(t: TenderData & { id: string }, person: string, appUrl: string): Mail {
+  return build(`Tender assigned to you: ${t.name ?? ''}`, person,
+    'A tender has been assigned to you.', details(t), tenderLink(appUrl, t.id), 'Open the tender');
+}
+
+export function reminderMail(t: TenderData & { id: string }, person: string, stage: 7 | 3 | 1, appUrl: string): Mail {
+  const when = stage === 1 ? 'tomorrow' : `in ${stage} days`;
+  return build(`Tender closes ${when}: ${t.name ?? ''}`, person,
+    `This tender closes ${when}.`, details(t), tenderLink(appUrl, t.id), 'Open the tender');
+}
+
+/** One email for all the tenders a bulk upload assigned to this person. */
+export function uploadSummaryMail(tenders: (TenderData & { id: string })[], person: string, appUrl: string): Mail {
+  if (tenders.length === 1) return assignedMail(tenders[0], person, appUrl);
+  const sorted = [...tenders].sort((a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999'));
+  const rows: [string, string][] = sorted.map(t => [
+    formatClosingDate(t.deadline),
+    [t.rfqCode, t.name, t.company].filter(Boolean).join(' · '),
+  ]);
+  return build(`${tenders.length} tenders assigned to you`, person,
+    `${tenders.length} tenders have been assigned to you, closest closing date first.`,
+    rows, `${appUrl}/tenders`, 'Open Tenders');
+}
+
+/**
+ * Send once: claim the log id first (fails if already claimed), then deliver.
+ * A delivery error propagates so the function is retried.
+ */
+export async function sendOnce(
+  claim: (id: string) => Promise<boolean>,
+  deliver: () => Promise<void>,
+  logId: string,
+): Promise<'sent' | 'skipped'> {
+  if (!(await claim(logId))) return 'skipped';
+  await deliver();
+  return 'sent';
+}
