@@ -2,7 +2,7 @@
 // Run: npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { closingAlert, daysUntil, readRegister, toIsoDate } from '../../src/lib/tender-register.ts';
+import { closingAlert, daysText, daysUntil, readRegister, toIsoDate } from '../../src/lib/tender-register.ts';
 
 test('toIsoDate reads Excel serials, dates and typed dates', () => {
   assert.equal(toIsoDate(46363), '2026-12-07');
@@ -28,6 +28,14 @@ test('closingAlert follows the register rule', () => {
   assert.equal(closingAlert('2026-12-21', t), 'Within 7 days');
   assert.equal(closingAlert('2027-01-13', t), 'Within 30 days');
   assert.equal(closingAlert('2027-01-14', t), 'Upcoming');
+});
+
+test('daysText says when, in words', () => {
+  assert.equal(daysText('2026-12-15', '2026-12-14'), 'in 1 day');
+  assert.equal(daysText('2026-12-20', '2026-12-14'), 'in 6 days');
+  assert.equal(daysText('2026-12-14', '2026-12-14'), 'today');
+  assert.equal(daysText('2026-12-12', '2026-12-14'), '2 days ago');
+  assert.equal(daysText('', '2026-12-14'), '');
 });
 
 test('closingAlert is blank without a date', () => {

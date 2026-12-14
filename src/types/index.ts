@@ -167,6 +167,17 @@ export interface Tender {
   documents?: DocumentFile[];
   description?: string;
   createdAt?: Date;
+  // Tender register fields (see src/lib/tender-register.ts). Blank is '' or null.
+  openingDate?: string;
+  paymentStatus?: '' | 'paid' | 'unpaid';
+  assignedTo2?: string;
+  assignedTo2Name?: string;
+  priority?: '' | 'high' | 'medium' | 'low';
+  estimatedValue?: number | null;
+  bidBondRequired?: boolean | null;
+  submissionDate?: string;
+  contactPerson?: string;
+  followUpDate?: string;
 }
 
 export interface Employee {

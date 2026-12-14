@@ -78,6 +78,22 @@ export function closingAlert(deadline: string | undefined, today: string): Closi
   return 'Upcoming';
 }
 
+/** "in 3 days", "today", "2 days ago", or '' without a date. */
+export function daysText(date: string | undefined, today: string): string {
+  const days = daysUntil(date, today);
+  if (days === null) return '';
+  if (days === 0) return 'today';
+  if (days > 0) return `in ${days} day${days === 1 ? '' : 's'}`;
+  return `${-days} day${days === -1 ? '' : 's'} ago`;
+}
+
+/** A stored YYYY-MM-DD date for people to read ("7 Dec 2026"), or "—". */
+export function formatTenderDate(date: string | undefined): string {
+  if (!date) return '—';
+  const parsed = new Date(`${date}T00:00:00`);
+  return Number.isNaN(parsed.getTime()) ? date : parsed.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
 /** Today's date on this device, as YYYY-MM-DD. */
 export function todayIso(): string {
   const now = new Date();

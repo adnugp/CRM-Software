@@ -12,7 +12,7 @@ import {
   addFile, updateFile, deleteFile, setEmployee
 } from '@/services/firestore';
 import type { ListChange } from '@/lib/project-lists';
-import { employeeMerges, employeeSync, newEmployeeRecord, reassignTasks, swapId } from '@/lib/team';
+import { employeeMerges, employeeSync, newEmployeeRecord, reassignTasks, swapId, tenderReassignment } from '@/lib/team';
 import { Project, ProjectCost, ProjectTask, Tender, Employee, Registration, Payment, Subscription, Partner, FileRecord } from '@/types';
 import { useAuth } from '@/contexts/AuthContext';
 import { useWorkspace } from '@/contexts/WorkspaceContext';
@@ -265,7 +265,10 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             ? [changeListOnRecord<ProjectTask>(workspaceId, 'projects', project.id, 'tasks', list => reassignTasks(list, fromId, toId))]
             : []),
         ]),
-        ...tenders.filter(t => t.assignedTo === fromId).map(t => updateTender(workspaceId, t.id, { assignedTo: toId })),
+        ...tenders.flatMap(t => {
+          const change = tenderReassignment(t, fromId, toId);
+          return change ? [updateTender(workspaceId, t.id, change)] : [];
+        }),
         ...registrations.filter(r => r.assignedTo === fromId).map(r => updateRegistration(workspaceId, r.id, { assignedTo: toId })),
       ];
       Promise.all(moves)

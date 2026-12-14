@@ -1,6 +1,9 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import LoadError from '@/components/ui/LoadError';
 import { Calendar, User, Building, Pencil, Trash2, Upload, ChevronLeft, ChevronRight, Eye, Files } from 'lucide-react';
+import TenderDetailsDialog from '@/components/tenders/TenderDetailsDialog';
+import { assignablePeople } from '@/lib/team';
+import { PRIORITY_LABELS, STATUS_LABELS, daysText, formatTenderDate, todayIso, type TenderStatus } from '@/lib/tender-register';
 import MainLayout from '@/components/layout/MainLayout';
 import PageHeader from '@/components/ui/PageHeader';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -10,27 +13,25 @@ import DeleteConfirmDialog from '@/components/ui/DeleteConfirmDialog';
 import MultiDocumentUpload from '@/components/ui/MultiDocumentUpload';
 import { addDocuments, removeDocument } from '@/lib/project-lists';
 import { DocumentFile } from '@/types';
-import TenderForm, { type TenderFormData } from '@/components/forms/TenderForm';
+import TenderForm, { type TenderFormValues } from '@/components/forms/TenderForm';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useData } from '@/contexts/DataContext';
 import { useWorkspace } from '@/contexts/WorkspaceContext';
-import { DivisionBadge } from '@/components/divisions/DivisionBadge';
 import { useAuth } from '@/contexts/AuthContext';
 import { Tender } from '@/types';
 import { toast } from '@/hooks/use-toast';
 
 
 
-const statusOptions = [
-  { value: 'running', label: 'Running' },
-  { value: 'submitted', label: 'Submitted' },
-  { value: 'cancelled', label: 'Cancelled' },
-  { value: 'to-be-evaluated', label: 'To Be Evaluated' },
-  { value: 'winner', label: 'Winner' },
-  { value: 'awarded', label: 'Awarded' },
-];
+const statusOptions = (Object.keys(STATUS_LABELS) as TenderStatus[]).map(value => ({ value, label: STATUS_LABELS[value] }));
+
+const PRIORITY_STYLES: Record<string, string> = {
+  high: 'bg-destructive/10 text-destructive border-destructive/20',
+  medium: 'bg-amber-500/10 text-amber-700 border-amber-500/20 dark:text-amber-400',
+  low: 'bg-muted text-muted-foreground border-border',
+};
 
 const Tenders: React.FC = () => {
   const { tenders, employees, addTender, updateTender, deleteTender, changeRecordList, loadErrors } = useData();
@@ -48,6 +49,8 @@ const Tenders: React.FC = () => {
   const [tenderToDelete, setTenderToDelete] = useState<Tender | null>(null);
   const [documentDialogOpen, setDocumentDialogOpen] = useState(false);
   const [selectedTenderForDoc, setSelectedTenderForDoc] = useState<Tender | null>(null);
+  const [detailTender, setDetailTender] = useState<Tender | null>(null);
+  const today = todayIso();
 
   const canEdit = user?.role === 'admin' || user?.role === 'user' || user?.role === 'manager';
 
@@ -58,7 +61,7 @@ const Tenders: React.FC = () => {
     setCurrentPage(1);
   }, [companyFilter, divisionFilter, statusFilter, assigneeFilter, searchQuery]);
 
-  const tenderCompanies = [...new Set(tenders.map(t => t.company))];
+  const tenderCompanies = [...new Set(tenders.map(t => (t.company || '').trim()).filter(Boolean))].sort();
 
   const filteredTenders = useMemo(() => {
     let result = tenders;
@@ -72,7 +75,7 @@ const Tenders: React.FC = () => {
       result = result.filter(t => t.status === statusFilter);
     }
     if (assigneeFilter !== 'all') {
-      result = result.filter(t => t.assignedTo === assigneeFilter);
+      result = result.filter(t => t.assignedTo === assigneeFilter || t.assignedTo2 === assigneeFilter);
     }
     if (searchQuery) {
       const query = searchQuery.toLowerCase();
@@ -80,6 +83,7 @@ const Tenders: React.FC = () => {
         (t.name || '').toLowerCase().includes(query) ||
         (t.company || '').toLowerCase().includes(query) ||
         (t.assignedToName || '').toLowerCase().includes(query) ||
+        (t.assignedTo2Name || '').toLowerCase().includes(query) ||
         (divisionById(t.divisionId)?.name || '').toLowerCase().includes(query) ||
         (t.rfqCode || '').toLowerCase().includes(query) ||
         (t.portal || '').toLowerCase().includes(query)
@@ -96,10 +100,10 @@ const Tenders: React.FC = () => {
   );
 
   const companyOptions = tenderCompanies.map(c => ({ value: c, label: c }));
-  const staffAssigneeOptions = useMemo(() => {
-    const staff = allUsers.filter(u => u.role !== 'client').map(u => ({ value: u.id, label: u.name }));
-    return staff.length > 0 ? staff : employees.map(a => ({ value: a.id, label: a.name }));
-  }, [allUsers, employees]);
+  const staffAssigneeOptions = useMemo(
+    () => assignablePeople(allUsers, employees).map(p => ({ value: p.id, label: p.name })),
+    [allUsers, employees],
+  );
 
   const handleEdit = (tender: Tender) => {
     setEditingTender(tender);
@@ -122,16 +126,15 @@ const Tenders: React.FC = () => {
     }
   };
 
-  const handleFormSubmit = async (data: TenderFormData) => {
-    const assignee = employees.find(a => a.id === data.assignedTo) || allUsers.find(u => u.id === data.assignedTo);
+  const handleFormSubmit = async (data: TenderFormValues) => {
     // Resolve client name from allUsers
     const clientId = data.clientId && data.clientId !== 'none' ? data.clientId : '';
     const clientUser = allUsers.find(u => u.id === clientId);
     const clientName = clientUser?.name || '';
     if (editingTender) {
-      await updateTender(editingTender.id, { ...data, assignedToName: assignee?.name || '', clientId, clientName });
+      await updateTender(editingTender.id, { ...data, clientId, clientName });
     } else {
-      await addTender({ ...data, assignedToName: assignee?.name || '', clientId, clientName } as Omit<Tender, 'id'>);
+      await addTender({ ...data, clientId, clientName } as Omit<Tender, 'id'>);
     }
     setEditingTender(null);
   };
@@ -183,11 +186,11 @@ const Tenders: React.FC = () => {
           className="w-full sm:w-64"
         />
         <FilterDropdown
-          label="Company"
+          label="Entity"
           value={companyFilter}
           onChange={setCompanyFilter}
           options={companyOptions}
-          placeholder="All Companies"
+          placeholder="All Entities"
         />
         {divisions.length > 0 && (
           <FilterDropdown
@@ -222,66 +225,72 @@ const Tenders: React.FC = () => {
               <TableRow className="bg-muted/50">
                 <TableHead className="hidden lg:table-cell">Rfq/Rfp Code</TableHead>
                 <TableHead>Tender Name</TableHead>
-                <TableHead className="hidden md:table-cell">Company</TableHead>
-                <TableHead className="hidden lg:table-cell">Client</TableHead>
-                {divisions.length > 0 && <TableHead className="hidden md:table-cell">Division</TableHead>}
+                <TableHead className="hidden md:table-cell">Entity</TableHead>
                 <TableHead>Status</TableHead>
+                <TableHead className="hidden lg:table-cell">Priority</TableHead>
                 <TableHead className="hidden lg:table-cell">Assigned To</TableHead>
-                <TableHead className="hidden md:table-cell">Deadline</TableHead>
-                <TableHead className="hidden lg:table-cell">Portal</TableHead>
+                <TableHead className="hidden md:table-cell">Closing Date</TableHead>
                 <TableHead className="hidden sm:table-cell">Document</TableHead>
                 {canEdit && <TableHead>Actions</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
               {paginatedTenders.map((tender) => (
-                <TableRow key={tender.id} className="hover:bg-muted/30 transition-colors">
+                <TableRow key={tender.id} className="hover:bg-muted/30 transition-colors cursor-pointer" onClick={() => setDetailTender(tender)}>
                   <TableCell className="hidden lg:table-cell">
                     <span className="text-sm font-medium">{tender.rfqCode || '-'}</span>
                   </TableCell>
                   <TableCell>
                     <div>
                       <p className="font-medium text-foreground">{tender.name}</p>
-                      <p className="text-sm text-muted-foreground">{tender.company}</p>
+                      {tender.company && <p className="text-sm text-muted-foreground md:hidden">{tender.company}</p>}
                     </div>
                   </TableCell>
                   <TableCell className="hidden md:table-cell">
-                    <div className="flex items-center gap-2">
-                      <Building className="h-4 w-4 text-muted-foreground" />
-                      {tender.company}
-                    </div>
-                  </TableCell>
-                  <TableCell className="hidden lg:table-cell">
-                    {tender.clientName ? (
-                      <span className="text-sm">{tender.clientName}</span>
+                    {tender.company ? (
+                      <div className="flex items-center gap-2">
+                        <Building className="h-4 w-4 shrink-0 text-muted-foreground" />
+                        {tender.company}
+                      </div>
                     ) : (
                       <span className="text-muted-foreground text-sm">—</span>
                     )}
                   </TableCell>
-                  {divisions.length > 0 && (
-                    <TableCell className="hidden md:table-cell">
-                      <DivisionBadge divisionId={tender.divisionId} />
-                    </TableCell>
-                  )}
                   <TableCell>
                     <StatusBadge status={tender.status} variant="tender" />
                   </TableCell>
                   <TableCell className="hidden lg:table-cell">
-                    <div className="flex items-center gap-2">
-                      <User className="h-4 w-4 text-muted-foreground" />
-                      {tender.assignedToName}
+                    {tender.priority ? (
+                      <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${PRIORITY_STYLES[tender.priority]}`}>
+                        {PRIORITY_LABELS[tender.priority]}
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground text-sm">—</span>
+                    )}
+                  </TableCell>
+                  <TableCell className="hidden lg:table-cell">
+                    <div className="flex items-start gap-2">
+                      <User className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                      <div>
+                        <p>{tender.assignedToName}</p>
+                        {tender.assignedTo2Name && <p className="text-xs text-muted-foreground">{tender.assignedTo2Name}</p>}
+                      </div>
                     </div>
                   </TableCell>
                   <TableCell className="hidden md:table-cell">
-                    <div className="flex items-center gap-2">
-                      <Calendar className="h-4 w-4 text-muted-foreground" />
-                      {new Date(tender.deadline).toLocaleDateString()}
-                    </div>
+                    {tender.deadline ? (
+                      <div className="flex items-start gap-2">
+                        <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                        <div>
+                          <p className="whitespace-nowrap">{formatTenderDate(tender.deadline)}</p>
+                          <p className="text-xs text-muted-foreground">{daysText(tender.deadline, today).endsWith('ago') ? 'closed' : daysText(tender.deadline, today)}</p>
+                        </div>
+                      </div>
+                    ) : (
+                      <span className="text-muted-foreground text-sm">—</span>
+                    )}
                   </TableCell>
-                  <TableCell className="hidden lg:table-cell">
-                    <span className="text-sm">{tender.portal || '-'}</span>
-                  </TableCell>
-                  <TableCell className="hidden sm:table-cell">
+                  <TableCell className="hidden sm:table-cell" onClick={e => e.stopPropagation()}>
                     {(() => {
                       const docs = tender.documents?.length ? tender.documents : (tender.documentFile ? [tender.documentFile] : []);
                       if (docs.length > 0) {
@@ -308,7 +317,7 @@ const Tenders: React.FC = () => {
                     })()}
                   </TableCell>
                   {canEdit && (
-                    <TableCell>
+                    <TableCell onClick={e => e.stopPropagation()}>
                       <div className="flex items-center gap-1">
                         <Button variant="outline" size="sm" onClick={() => handleEdit(tender)}>
                           <Pencil className="h-4 w-4" />
@@ -393,6 +402,12 @@ const Tenders: React.FC = () => {
         onOpenChange={setFormOpen}
         tender={editingTender}
         onSubmit={handleFormSubmit}
+      />
+
+      <TenderDetailsDialog
+        tender={detailTender}
+        onOpenChange={open => !open && setDetailTender(null)}
+        onEdit={canEdit ? t => { setDetailTender(null); handleEdit(t); } : undefined}
       />
 
       <DeleteConfirmDialog

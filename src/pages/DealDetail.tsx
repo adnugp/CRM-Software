@@ -4,7 +4,7 @@ import { ArrowLeft, FileText, FolderKanban, Pencil, Trash2, Trophy, XCircle } fr
 import MainLayout from '@/components/layout/MainLayout';
 import { Button } from '@/components/ui/button';
 import DeleteConfirmDialog from '@/components/ui/DeleteConfirmDialog';
-import TenderForm, { type TenderFormData } from '@/components/forms/TenderForm';
+import TenderForm, { type TenderFormData, type TenderFormValues } from '@/components/forms/TenderForm';
 import ProjectForm, { type ProjectFormData } from '@/components/forms/ProjectForm';
 import { useSales } from '@/contexts/SalesContext';
 import { useData } from '@/contexts/DataContext';
@@ -94,10 +94,10 @@ const DealDetail: React.FC = () => {
       });
     }
   };
-  const submitTender = async (data: TenderFormData) => {
+  const submitTender = async (data: TenderFormValues) => {
     const recordId = await addTender({
-      ...data, ...client(data.clientId), assignedToName: assigneeName(data.assignedTo),
-      companyId: deal.companyId, dealId: deal.id, description: `From deal: ${deal.title}`,
+      ...data, ...client(data.clientId),
+      companyId: deal.companyId, dealId: deal.id, description: data.description || `From deal: ${deal.title}`,
     } as Omit<Tender, 'id'>);
     await link('tender', recordId);
   };
