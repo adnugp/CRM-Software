@@ -175,7 +175,13 @@ const STATUS_WORDS: Record<string, TenderStatus> = {
 };
 const BID_BOND_WORDS: Record<string, boolean> = { yes: true, y: true, true: true, no: false, n: false, false: false };
 
-const MAX_ROWS = 2000;
+/** A lookup that ignores built-in object names such as "constructor". */
+function lookup<T>(table: Record<string, T>, key: string): T | undefined {
+  return Object.prototype.hasOwnProperty.call(table, key) ? table[key] : undefined;
+}
+
+/** Most tenders one upload accepts. */
+export const MAX_ROWS = 2000;
 const HEADER_SEARCH_ROWS = 10;
 
 const headerKey = (cell: Cell) => text(cell).toLowerCase().replace(/\([^)]*\)/g, '').replace(/[^a-z0-9]/g, '');
@@ -202,7 +208,7 @@ export function readRegister(
   const result: RegisterResult = { ready: [], skipped: [], problems: [], awarded: 0 };
 
   const headerIndex = rows.slice(0, HEADER_SEARCH_ROWS).findIndex(row => {
-    const fields = (row ?? []).map(cell => COLUMN_FIELDS[headerKey(cell)]);
+    const fields = (row ?? []).map(cell => lookup(COLUMN_FIELDS, headerKey(cell)));
     return fields.includes('rfqCode') && fields.includes('name');
   });
   if (headerIndex < 0) {
@@ -212,7 +218,7 @@ export function readRegister(
   // Column position → field (the first column wins if a header repeats).
   const columns: { index: number; field: Field }[] = [];
   rows[headerIndex].forEach((cell, index) => {
-    const field = COLUMN_FIELDS[headerKey(cell)];
+    const field = lookup(COLUMN_FIELDS, headerKey(cell));
     if (field && !columns.some(c => c.field === field)) columns.push({ index, field });
   });
 
@@ -221,7 +227,7 @@ export function readRegister(
     .slice(headerIndex + 1)
     .filter(({ cells }) => cells.some(cell => text(cell) !== ''));
   if (dataRows.length > MAX_ROWS) {
-    return { ...result, error: 'This sheet has more than 2,000 tenders. Split it into smaller files.' };
+    return { ...result, error: `This sheet has more than ${MAX_ROWS.toLocaleString('en-US')} tenders. Split it into smaller files.` };
   }
 
   const peopleByName = new Map<string, { id: string; name: string }[]>();
@@ -248,8 +254,6 @@ export function readRegister(
     const numberSeen = numberKey(rfqCode);
     const nameSeen = nameEntityKey(name, company);
     const firstSeen = rfqCode ? seenNumbers.get(numberSeen) : seenNames.get(nameSeen);
-    if (rfqCode && !seenNumbers.has(numberSeen)) seenNumbers.set(numberSeen, row);
-    if (!seenNames.has(nameSeen)) seenNames.set(nameSeen, row);
     if (firstSeen !== undefined) {
       result.skipped.push({ row, name, reason: firstSeen === 0 ? 'Already in the CRM' : `Same as row ${firstSeen}` });
       continue;
@@ -259,7 +263,9 @@ export function readRegister(
     const findPerson = (typed: string): { id: string; name: string } | null => {
       const matches = peopleByName.get(nameKey(typed)) ?? [];
       if (matches.length === 1) return matches[0];
-      problems.push(matches.length ? `Two people are called "${typed}"` : `No one called "${typed}" on the Employees page`);
+      problems.push(matches.length
+        ? `Two people are called "${typed}". Rename one, or mark the old one inactive, on the Employees page`
+        : `No one called "${typed}" on the Employees page`);
       return null;
     };
     const personText = (field: Field) => {
@@ -304,7 +310,7 @@ export function readRegister(
           break;
         }
         case 'status': {
-          const status = STATUS_WORDS[wordKey(typed)];
+          const status = lookup(STATUS_WORDS, wordKey(typed));
           if (!status) problems.push(`Unknown ${label} "${typed}"`);
           else tender.status = status;
           break;
@@ -313,7 +319,7 @@ export function readRegister(
           const cell = raw(field);
           if (typeof cell === 'boolean') tender.bidBondRequired = cell;
           else if (typed) {
-            const answer = BID_BOND_WORDS[typed.toLowerCase()];
+            const answer = lookup(BID_BOND_WORDS, typed.toLowerCase());
             if (answer === undefined) problems.push(`Unknown ${label} "${typed}"`);
             else tender.bidBondRequired = answer;
           }
@@ -343,8 +349,53 @@ export function readRegister(
       result.problems.push({ row, name, problems });
     } else {
       result.ready.push({ row, tender });
+      // Only rows that will be saved count as "first seen", so a later good
+      // copy of a row with problems is not skipped.
+      if (rfqCode && !seenNumbers.has(numberSeen)) seenNumbers.set(numberSeen, row);
+      if (!seenNames.has(nameSeen)) seenNames.set(nameSeen, row);
       if (tender.status === 'awarded') result.awarded += 1;
     }
   }
   return result;
+}
+
+/**
+ * Thrown by addTender when an Awarded tender was saved but its project could
+ * not be created. Saving the tender again (Edit → Update) creates the project.
+ */
+export class ProjectNotCreatedError extends Error {
+  tenderName: string;
+
+  constructor(tenderName: string) {
+    super(`"${tenderName}" was saved, but its project could not be created.`);
+    this.name = 'ProjectNotCreatedError';
+    this.tenderName = tenderName;
+  }
+}
+
+/**
+ * Save uploaded tenders one at a time. The list shows newest first, so they
+ * are saved bottom-up to keep the sheet's order. A tender whose project
+ * failed still counts as saved; any other error stops the upload.
+ */
+export async function saveImported<T extends { name: string }>(
+  items: T[],
+  add: (item: T) => Promise<unknown>,
+  onSaved?: (saved: number) => void,
+): Promise<{ saved: number; noProject: string[]; error?: string }> {
+  let saved = 0;
+  const noProject: string[] = [];
+  for (const item of [...items].reverse()) {
+    try {
+      await add(item);
+    } catch (err) {
+      if (!(err instanceof ProjectNotCreatedError)) {
+        return { saved, noProject, error: err instanceof Error ? err.message : 'Something went wrong.' };
+      }
+      noProject.push(item.name);
+    }
+    saved += 1;
+    onSaved?.(saved);
+  }
+  return { saved, noProject };
 }

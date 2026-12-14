@@ -142,7 +142,8 @@ const NotificationCenter: React.FC = () => {
     // --- Tenders ---
     tenders.forEach(tender => {
       const id = `tender-${tender.id}`;
-      if (dismissedIds.has(id)) return;
+      // A tender without a closing date has nothing to remind about.
+      if (dismissedIds.has(id) || !tender.deadline) return;
 
       const daysDiff = getDaysDifference(tender.deadline);
 

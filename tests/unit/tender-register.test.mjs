@@ -2,7 +2,7 @@
 // Run: npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TEXT_LIMITS, closingAlert, daysText, daysUntil, readRegister, toIsoDate } from '../../src/lib/tender-register.ts';
+import { ProjectNotCreatedError, TEXT_LIMITS, closingAlert, saveImported, daysText, daysUntil, readRegister, toIsoDate } from '../../src/lib/tender-register.ts';
 
 test('toIsoDate reads Excel serials, dates and typed dates', () => {
   assert.equal(toIsoDate(46363), '2026-12-07');
@@ -63,7 +63,7 @@ test('translates every Submission Status the register uses', () => {
 test('matches assignees by name, ignoring case and spaces', () => {
   const twins = [...people, { id: 'x2', name: 'Riyadul  Aslam' }];
   const r = readRegister(sheet(['a','T','E','','','','','RIYADUL ASLAM'], ['b','T','E','','','','','Nobody'], ['c','T','E','','','','','Mohamed Adnan','Riyadul Aslam']), { people: twins, existing: [] });
-  assert.deepEqual(r.problems.map(p => p.problems), [['Two people are called "RIYADUL ASLAM"'], ['No one called "Nobody" on the Employees page'], ['Two people are called "Riyadul Aslam"']]);
+  assert.deepEqual(r.problems.map(p => p.problems), [['Two people are called "RIYADUL ASLAM". Rename one, or mark the old one inactive, on the Employees page'], ['No one called "Nobody" on the Employees page'], ['Two people are called "Riyadul Aslam". Rename one, or mark the old one inactive, on the Employees page']]);
 });
 
 test('reports every problem on a row', () => {
@@ -110,4 +110,32 @@ test('long names fit the form limits; longer ones and negative amounts are probl
     `Buyer Organization is longer than ${TEXT_LIMITS.company} characters`,
     'Estimated Value cannot be negative',
   ]);
+});
+
+test('a row with problems does not block a later good copy of it', () => {
+  const r = readRegister(sheet(['n1','','E','','','','','Mohamed Adnan'], ['n1','Good','E','','','','','Mohamed Adnan'], ['','Same','X','','','','',''], ['','Same','X','','','','','Mohamed Adnan']), { people, existing: [] });
+  assert.deepEqual(r.ready.map(x => x.row), [6, 8]);
+  assert.deepEqual(r.problems.map(x => x.row), [5, 7]);
+  assert.deepEqual(r.skipped, []);
+});
+
+test('words like "constructor" are treated as unknown, not as built-in names', () => {
+  const hdr = [...header.slice(0, 10), 'constructor', 'Bid Bond Required'];
+  const r = readRegister([hdr, ['n1','T','E','','','','','Mohamed Adnan','','constructor','x','toString']], { people, existing: [] });
+  assert.deepEqual(r.problems[0].problems, ['Unknown Submission Status "constructor"', 'Unknown Bid Bond Required "toString"']);
+});
+
+test('saves bottom-up; a tender whose project failed still counts as saved', async () => {
+  const items = [{ name: 'A' }, { name: 'B' }, { name: 'C' }];
+  const calls = [];
+  const r = await saveImported(items, async t => { calls.push(t.name); if (t.name === 'B') throw new ProjectNotCreatedError('B'); });
+  assert.deepEqual(calls, ['C', 'B', 'A']);
+  assert.deepEqual(r, { saved: 3, noProject: ['B'] });
+});
+
+test('stops at any other error, saying how many were saved', async () => {
+  const progress = [];
+  const r = await saveImported([{ name: 'A' }, { name: 'B' }, { name: 'C' }], async t => { if (t.name === 'B') throw new Error('offline'); }, n => progress.push(n));
+  assert.deepEqual(r, { saved: 1, noProject: [], error: 'offline' });
+  assert.deepEqual(progress, [1]);
 });

@@ -249,7 +249,14 @@ const Tenders: React.FC = () => {
                   </TableCell>
                   <TableCell>
                     <div>
-                      <p className="font-medium text-foreground">{tender.name}</p>
+                      {/* A real button, so the details can be opened from the keyboard too. */}
+                      <button
+                        type="button"
+                        className="text-left font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+                        onClick={(e) => { e.stopPropagation(); setDetailTender(tender); }}
+                      >
+                        {tender.name}
+                      </button>
                       {tender.company && <p className="text-sm text-muted-foreground md:hidden">{tender.company}</p>}
                     </div>
                   </TableCell>

@@ -13,6 +13,7 @@ import {
 } from '@/services/firestore';
 import type { ListChange } from '@/lib/project-lists';
 import { employeeMerges, employeeSync, newEmployeeRecord, reassignTasks, swapId, tenderReassignment } from '@/lib/team';
+import { ProjectNotCreatedError } from '@/lib/tender-register';
 import { Project, ProjectCost, ProjectTask, Tender, Employee, Registration, Payment, Subscription, Partner, FileRecord } from '@/types';
 import { useAuth } from '@/contexts/AuthContext';
 import { useWorkspace } from '@/contexts/WorkspaceContext';
@@ -368,7 +369,12 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           createdAt: new Date()
         };
 
-        await handleAddProject(newProject);
+        try {
+          await handleAddProject(newProject);
+        } catch (err) {
+          console.error('Project from awarded tender failed:', err);
+          throw new ProjectNotCreatedError(tender.name);
+        }
       }
     }
 

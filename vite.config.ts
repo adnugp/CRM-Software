@@ -32,6 +32,11 @@ export default defineConfig(({ mode }) => ({
     },
     chunkSizeWarningLimit: 1000,
   },
+  // The Excel upload reads files in a worker that loads ExcelJS on demand,
+  // which needs ES-module workers.
+  worker: {
+    format: 'es',
+  },
   optimizeDeps: {
     include: ['react', 'react-dom'],
   },

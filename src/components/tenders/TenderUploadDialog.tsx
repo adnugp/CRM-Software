@@ -5,7 +5,7 @@ import { useData } from '@/contexts/DataContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useWorkspace } from '@/contexts/WorkspaceContext';
 import { assignablePeople } from '@/lib/team';
-import { DEFAULT_PLATFORMS, readRegister, type RegisterResult } from '@/lib/tender-register';
+import { DEFAULT_PLATFORMS, readRegister, saveImported, type Cell, type RegisterResult } from '@/lib/tender-register';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -23,6 +23,24 @@ const NO_DIVISION = 'none';
 type Phase = 'pick' | 'reading' | 'review' | 'saving';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** Read the sheet in a background worker, so a large file can't freeze the page. */
+function readRowsInBackground(data: ArrayBuffer): Promise<Cell[][]> {
+  if (typeof Worker === 'undefined') return import('@/lib/tender-excel').then(m => m.readSheetRows(data));
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL('../../lib/tender-excel.worker.ts', import.meta.url), { type: 'module' });
+    worker.onmessage = (event: MessageEvent<{ rows?: Cell[][]; error?: string }>) => {
+      worker.terminate();
+      if (event.data.rows) resolve(event.data.rows);
+      else reject(new Error(event.data.error ?? 'Could not read the file'));
+    };
+    worker.onerror = (event) => {
+      worker.terminate();
+      reject(new Error(event.message || 'Could not read the file'));
+    };
+    worker.postMessage(data, [data]);
+  });
+}
 
 /**
  * Tenders → "Bulk upload": download the template, upload a filled sheet (or
@@ -97,8 +115,7 @@ const TenderUploadDialog: React.FC<Props> = ({ open, onOpenChange }) => {
     }
     setPhase('reading');
     try {
-      const { readSheetRows } = await import('@/lib/tender-excel');
-      const rows = await readSheetRows(await file.arrayBuffer());
+      const rows = await readRowsInBackground(await file.arrayBuffer());
       const read = readRegister(rows, { people, existing: tenders });
       if (read.error) {
         setError(read.error);
@@ -118,30 +135,30 @@ const TenderUploadDialog: React.FC<Props> = ({ open, onOpenChange }) => {
     if (!result) return;
     const total = result.ready.length;
     setPhase('saving');
-    let done = 0;
-    try {
-      // The list shows newest first, so save bottom-up to keep the sheet's order.
-      for (const { tender } of [...result.ready].reverse()) {
-        await addTender({
-          ...tender,
-          divisionId: divisionId === NO_DIVISION ? '' : divisionId,
-          clientId: '',
-          clientName: '',
-        } as Omit<Tender, 'id'>);
-        done += 1;
-        setSaved(done);
-      }
-      toast({ title: `${plural(done, 'tender')} added` });
-      onOpenChange(false);
-    } catch (err) {
-      console.error('Bulk upload error:', err);
+    const division = divisionId === NO_DIVISION ? '' : divisionId;
+    const outcome = await saveImported(
+      result.ready.map(r => r.tender),
+      tender => addTender({ ...tender, divisionId: division, clientId: '', clientName: '' } as Omit<Tender, 'id'>),
+      setSaved,
+    );
+    const noProject = outcome.noProject.length
+      ? ` ${plural(outcome.noProject.length, 'awarded tender')} saved without a project: ${outcome.noProject.join(', ')}. Open each one and press Update to create it.`
+      : '';
+    if (outcome.error) {
+      console.error('Bulk upload error:', outcome.error);
       toast({
-        title: `Stopped after ${done} of ${total}`,
-        description: `${err instanceof Error ? err.message : 'Something went wrong.'} Upload the same file again to add the rest; saved tenders are skipped.`,
+        title: `Stopped after ${outcome.saved} of ${total}`,
+        description: `${outcome.error} Upload the same file again to add the rest; saved tenders are skipped.${noProject}`,
         variant: 'destructive',
       });
-      onOpenChange(false);
+    } else {
+      toast({
+        title: `${plural(outcome.saved, 'tender')} added`,
+        description: noProject || undefined,
+        variant: noProject ? 'destructive' : 'default',
+      });
     }
+    onOpenChange(false);
   };
 
   const saving = phase === 'saving';
