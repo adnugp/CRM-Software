@@ -2,7 +2,7 @@
 // Run: npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { employeeMerges, employeeSync, newEmployeeRecord, projectTeamIds, reassignTasks, swapId } from '../../src/lib/team.ts';
+import { assignablePeople, employeeMerges, employeeSync, newEmployeeRecord, projectTeamIds, reassignTasks, swapId, tenderReassignment } from '../../src/lib/team.ts';
 
 const people = [
   { id: 'u1', name: 'Aisha', email: 'aisha@a.test', role: 'admin' },
@@ -85,4 +85,21 @@ test('reassignTasks moves only the old id', () => {
   assert.deepEqual(reassignTasks(tasks, 'e5', 'u2'), [
     { id: 't1', assignedTo: 'u2', name: 'Survey' }, { id: 't2', assignedTo: 'x' }, { id: 't3' },
   ]);
+});
+
+test('assignablePeople: staff logins plus active hand-added employees not yet linked', () => {
+  const employees = [
+    { id: 'u1', name: 'Aisha', email: 'aisha@a.test', userId: 'u1', status: 'active' },
+    { id: 'e1', name: 'Daniel', email: 'daniel@a.test', status: 'active' },
+    { id: 'e2', name: 'Old Hand', email: '', status: 'inactive' },
+    { id: 'e3', name: 'Priya copy', email: 'PRIYA@a.test ', status: 'active' },
+    { id: 'e4', name: 'Site Worker', email: '', status: 'active' },
+  ];
+  assert.deepEqual(assignablePeople(people, employees).map(p => p.id).sort(), ['e1', 'e4', 'u1', 'u2']);
+});
+
+test('tenderReassignment moves either assignee and nothing else', () => {
+  assert.deepEqual(tenderReassignment({ assignedTo: 'e1', assignedTo2: 'x' }, 'e1', 'u9'), { assignedTo: 'u9' });
+  assert.deepEqual(tenderReassignment({ assignedTo: 'x', assignedTo2: 'e1' }, 'e1', 'u9'), { assignedTo2: 'u9' });
+  assert.equal(tenderReassignment({ assignedTo: 'x' }, 'e1', 'u9'), null);
 });

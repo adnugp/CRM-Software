@@ -77,6 +77,35 @@ export function reassignTasks<T extends { assignedTo?: string }>(tasks: T[], fro
   return tasks.map(task => (task.assignedTo === fromId ? { ...task, assignedTo: toId } : task));
 }
 
+/**
+ * Who a tender (or other record) can be assigned to: every staff login, plus
+ * active employees added by hand whose email is not already a login's (those
+ * are merged into the login when an admin or manager opens the app).
+ */
+export function assignablePeople(users: Person[], employees: EmployeeLike[]): { id: string; name: string }[] {
+  const staff = users.filter(u => STAFF.includes(u.role));
+  const loginEmails = new Set(staff.map(u => sameEmail(u.email)).filter(Boolean));
+  const byId = new Map<string, { id: string; name: string }>();
+  for (const u of staff) byId.set(u.id, { id: u.id, name: u.name });
+  for (const e of employees) {
+    if (e.userId || e.status === 'inactive' || byId.has(e.id)) continue;
+    const email = sameEmail(e.email);
+    if (email && loginEmails.has(email)) continue;
+    byId.set(e.id, { id: e.id, name: e.name });
+  }
+  return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** What to change on a tender when employee fromId becomes toId; null when neither assignee is fromId. */
+export function tenderReassignment(
+  tender: { assignedTo?: string; assignedTo2?: string }, fromId: string, toId: string,
+): { assignedTo?: string; assignedTo2?: string } | null {
+  const change: { assignedTo?: string; assignedTo2?: string } = {};
+  if (tender.assignedTo === fromId) change.assignedTo = toId;
+  if (tender.assignedTo2 === fromId) change.assignedTo2 = toId;
+  return Object.keys(change).length ? change : null;
+}
+
 /** The project lead, everyone with a task on it, and members added by hand: each once. */
 export function projectTeamIds(project: { assignedTo?: string; tasks?: { assignedTo?: string }[]; teamMembers?: string[] }): string[] {
   const ids = [project.assignedTo, ...(project.tasks ?? []).map(t => t.assignedTo), ...(project.teamMembers ?? [])];
