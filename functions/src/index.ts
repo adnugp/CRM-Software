@@ -1,0 +1,89 @@
+/**
+ * Tender emails: assignment, bulk-upload summary and closing reminders.
+ * Design: docs/superpowers/specs/2026-12-14-tender-emails-design.md
+ */
+import { initializeApp } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
+import { logger, setGlobalOptions } from 'firebase-functions/v2';
+import { onDocumentCreated, onDocumentWritten } from 'firebase-functions/v2/firestore';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { assignedMail, newAssignees, sendOnce, uploadSummaryMail, type TenderData } from './mail-logic.js';
+import { SECRETS, appUrl, claim, deliverer, release, senderName } from './delivery.js';
+import { recipient } from './recipients.js';
+import { runReminders } from './reminders.js';
+
+initializeApp();
+// Same location as the Firestore database.
+setGlobalOptions({ region: 'me-central1' });
+const db = getFirestore();
+
+/** Assignment email when someone is newly given a tender. */
+export const onTenderWritten = onDocumentWritten(
+  { document: 'workspaces/{ws}/tenders/{tenderId}', retry: true, secrets: SECRETS },
+  async (event) => {
+    const before = event.data?.before.exists ? (event.data.before.data() as TenderData) : null;
+    const after = event.data?.after.exists ? (event.data.after.data() as TenderData) : null;
+    const people = newAssignees(before, after);
+    if (!after || !people.length) return;
+    const { ws, tenderId } = event.params;
+    const from = await senderName(db, ws);
+    const deliver = deliverer(db);
+    for (const personId of people) {
+      const person = await recipient(db, ws, personId);
+      if (!person) {
+        logger.info('No email for tender assignee', { ws, tenderId, personId });
+        continue;
+      }
+      await sendOnce(
+        claim(db),
+        () => deliver(person.email, from, assignedMail({ ...after, id: tenderId }, person.name, appUrl())),
+        `${ws}_${tenderId}_assigned_${personId}_${event.id}`,
+        release(db),
+      );
+    }
+  },
+);
+
+/** One "tenders assigned to you" email per person for a bulk upload. */
+export const onMailRequestCreated = onDocumentCreated(
+  { document: 'workspaces/{ws}/mailRequests/{requestId}', retry: true, secrets: SECRETS },
+  async (event) => {
+    const request = event.data?.data();
+    if (!request || request.kind !== 'upload-summary' || !Array.isArray(request.tenderIds)) return;
+    const { ws, requestId } = event.params;
+    const ids = [...new Set((request.tenderIds as unknown[]).filter((id): id is string => typeof id === 'string' && !!id))];
+    const snaps = await Promise.all(ids.map(id => db.doc(`workspaces/${ws}/tenders/${id}`).get()));
+    const byPerson = new Map<string, (TenderData & { id: string })[]>();
+    for (const snap of snaps) {
+      if (!snap.exists) continue;
+      const tender = { ...(snap.data() as TenderData), id: snap.id };
+      for (const personId of new Set([tender.assignedTo, tender.assignedTo2].filter((id): id is string => !!id))) {
+        byPerson.set(personId, [...(byPerson.get(personId) ?? []), tender]);
+      }
+    }
+    const from = await senderName(db, ws);
+    const deliver = deliverer(db);
+    for (const [personId, tenders] of byPerson) {
+      const person = await recipient(db, ws, personId);
+      if (!person) {
+        logger.info('No email for tender assignee', { ws, requestId, personId });
+        continue;
+      }
+      await sendOnce(
+        claim(db),
+        () => deliver(person.email, from, uploadSummaryMail(tenders, person.name, appUrl())),
+        `${ws}_upload_${requestId}_${personId}`,
+        release(db),
+      );
+    }
+  },
+);
+
+/** Closing reminders, every morning at 08:00 Dubai time. */
+export const dailyTenderReminders = onSchedule(
+  { schedule: '0 8 * * *', timeZone: 'Asia/Dubai', secrets: SECRETS },
+  async () => {
+    const counts = await runReminders(db, new Date());
+    logger.info('Tender reminders', counts);
+  },
+);

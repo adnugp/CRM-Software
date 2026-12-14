@@ -82,4 +82,7 @@ test('sendOnce sends only when the claim succeeds', async () => {
   assert.equal(await sendOnce(async () => false, async () => { sent++; }, 'id'), 'skipped');
   assert.equal(sent, 1);
   await assert.rejects(sendOnce(async () => true, async () => { throw new Error('smtp down'); }, 'id'), /smtp down/);
+  let released = '';
+  await assert.rejects(sendOnce(async () => true, async () => { throw new Error('smtp down'); }, 'id2', async id => { released = id; }), /smtp down/);
+  assert.equal(released, 'id2');
 });

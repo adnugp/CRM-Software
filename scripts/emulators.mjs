@@ -1,11 +1,14 @@
-// Starts the local Firebase emulators (Auth, Firestore, Storage + UI) for the
+// Starts the local Firebase emulators (Auth, Firestore, Storage, Functions + UI) for the
 // "demo-crm" project. Data is saved to .emulator-data/ when you stop them with
 // Ctrl+C and loaded again next time. Run `npm run seed` to reset to sample data.
-import { spawn } from 'node:child_process';
+import { execSync, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 
 const DATA_DIR = '.emulator-data';
-const args = ['emulators:start', '--only', 'auth,firestore,storage', '--project', 'demo-crm', '--export-on-exit', DATA_DIR];
+// The email functions run from functions/lib, so build them first.
+execSync('npm --prefix functions run build', { stdio: 'inherit' });
+
+const args = ['emulators:start', '--only', 'auth,firestore,storage,functions', '--project', 'demo-crm', '--export-on-exit', DATA_DIR];
 if (existsSync(DATA_DIR)) args.push('--import', DATA_DIR);
 else console.log('No saved local data yet. After the emulators start, run `npm run seed` in another terminal.\n');
 

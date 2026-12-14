@@ -131,14 +131,21 @@ export function uploadSummaryMail(tenders: (TenderData & { id: string })[], pers
 
 /**
  * Send once: claim the log id first (fails if already claimed), then deliver.
- * A delivery error propagates so the function is retried.
+ * If delivery fails, the claim is released and the error propagates, so a
+ * retry can still send.
  */
 export async function sendOnce(
   claim: (id: string) => Promise<boolean>,
   deliver: () => Promise<void>,
   logId: string,
+  release?: (id: string) => Promise<void>,
 ): Promise<'sent' | 'skipped'> {
   if (!(await claim(logId))) return 'skipped';
-  await deliver();
+  try {
+    await deliver();
+  } catch (err) {
+    await release?.(logId);
+    throw err;
+  }
   return 'sent';
 }
