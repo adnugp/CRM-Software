@@ -2,7 +2,7 @@
 // Run: npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { closingAlert, daysUntil, toIsoDate } from '../../src/lib/tender-register.ts';
+import { closingAlert, daysUntil, readRegister, toIsoDate } from '../../src/lib/tender-register.ts';
 
 test('toIsoDate reads Excel serials, dates and typed dates', () => {
   assert.equal(toIsoDate(46363), '2026-12-07');
@@ -32,4 +32,54 @@ test('closingAlert follows the register rule', () => {
 
 test('closingAlert is blank without a date', () => {
   assert.equal(closingAlert('', '2026-12-14'), '');
+});
+
+const people = [{ id: 'u1', name: 'Mohamed Adnan' }, { id: 'e1', name: 'Riyadul Aslam' }];
+const header = ['Tender Number','Tender Name','Buyer Organization(Entity)','Tender Platform','Opening Date','Closing Date','Payment Status','Assigned Person','Assigned Person 2','Submission Status','Closing Alert','Days to Opening','Days to Closing','Priority'];
+const sheet = (...data) => [['Tender Management Register'], ['note'], [], header, ...data];
+
+test('finds headers below title rows and reads a full row', () => {
+  const r = readRegister(sheet(['rfq_1','Portal build','DHA','eSupply',46337,46363,'Paid','mohamed adnan ','None','In Preparation','Closed',-3,-7,'High']), { people, existing: [] });
+  assert.equal(r.ready.length, 1);
+  assert.equal(r.ready[0].row, 5);
+  assert.deepEqual(r.ready[0].tender, { rfqCode:'rfq_1', name:'Portal build', company:'DHA', portal:'eSupply', openingDate:'2026-11-11', deadline:'2026-12-07', paymentStatus:'paid', assignedTo:'u1', assignedToName:'Mohamed Adnan', assignedTo2:'', assignedTo2Name:'', status:'running', priority:'high', estimatedValue:null, bidBondRequired:null, submissionDate:'', contactPerson:'', followUpDate:'', description:'' });
+});
+
+test('translates every Submission Status the register uses', () => {
+  const statuses = ['Draft','In Preparation','','Submitted','To be evaluated','Won','Winner','Awarded','Lost','Cancelled'];
+  const r = readRegister(sheet(...statuses.map((s, i) => ['n' + i,'T','E','','', '', '', 'Riyadul Aslam','',s])), { people, existing: [] });
+  assert.deepEqual(r.ready.map(x => x.tender.status), ['running','running','running','submitted','to-be-evaluated','winner','winner','awarded','cancelled','cancelled']);
+  assert.equal(r.awarded, 1);
+});
+
+test('matches assignees by name, ignoring case and spaces', () => {
+  const twins = [...people, { id: 'x2', name: 'Riyadul  Aslam' }];
+  const r = readRegister(sheet(['a','T','E','','','','','RIYADUL ASLAM'], ['b','T','E','','','','','Nobody'], ['c','T','E','','','','','Mohamed Adnan','Riyadul Aslam']), { people: twins, existing: [] });
+  assert.deepEqual(r.problems.map(p => p.problems), [['Two people are called "RIYADUL ASLAM"'], ['No one called "Nobody" on the Employees page'], ['Two people are called "Riyadul Aslam"']]);
+});
+
+test('reports every problem on a row', () => {
+  const r = readRegister(sheet(['z','','','','soon','', 'Maybe','', '', 'Pending']), { people, existing: [] });
+  assert.deepEqual(r.problems[0], { row: 5, name: '', problems: ['Tender Name is missing','Assigned Person is missing','"soon" is not a date (Opening Date)','Unknown Payment Status "Maybe"','Unknown Submission Status "Pending"'] });
+});
+
+test('skips tenders already in the CRM or repeated in the sheet', () => {
+  const existing = [{ rfqCode: 'RFQ_1', name: 'Old', company: 'X' }, { name: 'No Number', company: 'DHA' }];
+  const r = readRegister(sheet([' rfq_1 ','A','E','','','','','Mohamed Adnan'], ['','no number',' dha ','','','','','Mohamed Adnan'], ['n2','B','E','','','','','Mohamed Adnan'], ['N2','B again','E','','','','','Mohamed Adnan']), { people, existing });
+  assert.deepEqual(r.skipped.map(s => s.row), [5, 6, 8]);
+  assert.deepEqual(r.ready.map(s => s.row), [7]);
+});
+
+test('ignores blank rows and the template example row', () => {
+  const r = readRegister(sheet([], ['', 'Example tender', 'Ministry', '', '', '', '', 'Nobody'], ['', '', '']), { people, existing: [] });
+  assert.deepEqual([r.ready.length, r.problems.length, r.skipped.length], [0, 0, 0]);
+});
+
+test('explains a sheet without the column names', () => {
+  assert.match(readRegister([['Name', 'When']], { people, existing: [] }).error, /Tender Number/);
+});
+
+test('refuses a sheet with more than 2,000 tenders', () => {
+  const rows = Array.from({ length: 2001 }, (_, i) => ['n' + i, 'T', 'E', '', '', '', '', 'Mohamed Adnan']);
+  assert.match(readRegister(sheet(...rows), { people, existing: [] }).error, /more than 2,000/);
 });

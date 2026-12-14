@@ -83,3 +83,242 @@ export function todayIso(): string {
   const now = new Date();
   return isoOf(now.getFullYear(), now.getMonth() + 1, now.getDate());
 }
+
+// ---------------------------------------------------------------------------
+// Reading a register sheet (the upload). rows[i] is sheet row i + 1.
+
+export type Cell = string | number | boolean | Date | null | undefined;
+
+/** The template's columns, in order. The register's three calculated columns are left out. */
+export const TEMPLATE_COLUMNS = [
+  'Tender Number', 'Tender Name', 'Buyer Organization (Entity)', 'Tender Platform', 'Opening Date',
+  'Closing Date', 'Payment Status', 'Assigned Person', 'Assigned Person 2', 'Submission Status',
+  'Priority', 'Estimated Value (AED)', 'Bid Bond Required', 'Submission Date', 'Contact Person',
+  'Follow-up Date', 'Notes',
+];
+
+/** The template's example row has this name; uploads skip it. */
+export const EXAMPLE_NAME = 'Example tender';
+
+export type ImportedTender = {
+  rfqCode: string; name: string; company: string; portal: string;
+  openingDate: string; deadline: string; paymentStatus: '' | 'paid' | 'unpaid';
+  assignedTo: string; assignedToName: string; assignedTo2: string; assignedTo2Name: string;
+  status: TenderStatus; priority: '' | 'high' | 'medium' | 'low';
+  estimatedValue: number | null; bidBondRequired: boolean | null;
+  submissionDate: string; contactPerson: string; followUpDate: string; description: string;
+};
+
+export type RegisterResult = {
+  error?: string;
+  ready: { row: number; tender: ImportedTender }[];
+  skipped: { row: number; name: string }[];
+  problems: { row: number; name: string; problems: string[] }[];
+  /** Ready tenders marked Awarded: each also creates a project when saved. */
+  awarded: number;
+};
+
+type Field = keyof Omit<ImportedTender, 'assignedToName' | 'assignedTo2Name'>;
+
+const COLUMN_FIELDS: Record<string, Field> = {
+  tendernumber: 'rfqCode', rfqrfpcode: 'rfqCode',
+  tendername: 'name',
+  buyerorganization: 'company', entity: 'company',
+  tenderplatform: 'portal', platform: 'portal', portal: 'portal',
+  openingdate: 'openingDate',
+  closingdate: 'deadline', deadline: 'deadline',
+  paymentstatus: 'paymentStatus',
+  assignedperson: 'assignedTo',
+  assignedperson2: 'assignedTo2',
+  submissionstatus: 'status', status: 'status',
+  priority: 'priority',
+  estimatedvalue: 'estimatedValue',
+  bidbondrequired: 'bidBondRequired',
+  submissiondate: 'submissionDate',
+  contactperson: 'contactPerson',
+  followupdate: 'followUpDate',
+  notes: 'description',
+};
+
+/** How each checked column is named in problem messages. */
+const COLUMN_LABELS: Partial<Record<Field, string>> = {
+  openingDate: 'Opening Date', deadline: 'Closing Date', submissionDate: 'Submission Date',
+  followUpDate: 'Follow-up Date', paymentStatus: 'Payment Status', status: 'Submission Status',
+  priority: 'Priority', bidBondRequired: 'Bid Bond Required',
+};
+
+const STATUS_WORDS: Record<string, TenderStatus> = {
+  '': 'running', draft: 'running', inpreparation: 'running', running: 'running',
+  submitted: 'submitted', tobeevaluated: 'to-be-evaluated',
+  won: 'winner', winner: 'winner', awarded: 'awarded',
+  lost: 'cancelled', cancelled: 'cancelled', canceled: 'cancelled',
+};
+const BID_BOND_WORDS: Record<string, boolean> = { yes: true, y: true, true: true, no: false, n: false, false: false };
+
+const MAX_ROWS = 2000;
+const HEADER_SEARCH_ROWS = 10;
+
+const headerKey = (cell: Cell) => text(cell).toLowerCase().replace(/\([^)]*\)/g, '').replace(/[^a-z0-9]/g, '');
+const wordKey = (value: string) => value.toLowerCase().replace(/[^a-z]/g, '');
+const nameKey = (value: string) => value.trim().toLowerCase().replace(/\s+/g, ' ');
+
+function text(cell: Cell): string {
+  if (cell === null || cell === undefined) return '';
+  if (cell instanceof Date) return toIsoDate(cell) ?? '';
+  return String(cell).trim();
+}
+
+const numberKey = (rfq: string) => rfq.trim().toLowerCase();
+const nameEntityKey = (name: string, company: string) => `${nameKey(name)}|${nameKey(company)}`;
+
+/**
+ * Turn a sheet into tenders to save, rows to skip (already in the CRM or
+ * repeated) and rows with problems, following the register's columns.
+ */
+export function readRegister(
+  rows: Cell[][],
+  ctx: { people: { id: string; name: string }[]; existing: { rfqCode?: string; name: string; company?: string }[] },
+): RegisterResult {
+  const result: RegisterResult = { ready: [], skipped: [], problems: [], awarded: 0 };
+
+  const headerIndex = rows.slice(0, HEADER_SEARCH_ROWS).findIndex(row => {
+    const fields = (row ?? []).map(cell => COLUMN_FIELDS[headerKey(cell)]);
+    return fields.includes('rfqCode') && fields.includes('name');
+  });
+  if (headerIndex < 0) {
+    return { ...result, error: 'Could not find the column names. The sheet needs "Tender Number" and "Tender Name" columns in its first 10 rows.' };
+  }
+
+  // Column position → field (the first column wins if a header repeats).
+  const columns: { index: number; field: Field }[] = [];
+  rows[headerIndex].forEach((cell, index) => {
+    const field = COLUMN_FIELDS[headerKey(cell)];
+    if (field && !columns.some(c => c.field === field)) columns.push({ index, field });
+  });
+
+  const dataRows = rows
+    .map((row, i) => ({ row: i + 1, cells: row ?? [] }))
+    .slice(headerIndex + 1)
+    .filter(({ cells }) => cells.some(cell => text(cell) !== ''));
+  if (dataRows.length > MAX_ROWS) {
+    return { ...result, error: 'This sheet has more than 2,000 tenders. Split it into smaller files.' };
+  }
+
+  const peopleByName = new Map<string, { id: string; name: string }[]>();
+  for (const person of ctx.people) {
+    const key = nameKey(person.name);
+    peopleByName.set(key, [...(peopleByName.get(key) ?? []), person]);
+  }
+  const seenNumbers = new Set(ctx.existing.map(t => numberKey(t.rfqCode ?? '')).filter(Boolean));
+  const seenNames = new Set(ctx.existing.map(t => nameEntityKey(t.name ?? '', t.company ?? '')));
+
+  for (const { row, cells } of dataRows) {
+    const raw = (field: Field): Cell => {
+      const column = columns.find(c => c.field === field);
+      return column ? cells[column.index] : undefined;
+    };
+    const value = (field: Field) => text(raw(field));
+
+    const name = value('name');
+    if (name.toLowerCase() === EXAMPLE_NAME.toLowerCase()) continue;
+
+    const rfqCode = value('rfqCode');
+    const company = value('company');
+    const duplicate = rfqCode ? seenNumbers.has(numberKey(rfqCode)) : seenNames.has(nameEntityKey(name, company));
+    if (rfqCode) seenNumbers.add(numberKey(rfqCode));
+    seenNames.add(nameEntityKey(name, company));
+    if (duplicate) {
+      result.skipped.push({ row, name });
+      continue;
+    }
+
+    const problems: string[] = [];
+    const findPerson = (typed: string): { id: string; name: string } | null => {
+      const matches = peopleByName.get(nameKey(typed)) ?? [];
+      if (matches.length === 1) return matches[0];
+      problems.push(matches.length ? `Two people are called "${typed}"` : `No one called "${typed}" on the Employees page`);
+      return null;
+    };
+    const personText = (field: Field) => {
+      const typed = value(field);
+      return typed.toLowerCase() === 'none' ? '' : typed;
+    };
+
+    if (!name) problems.push('Tender Name is missing');
+    const firstTyped = personText('assignedTo');
+    let first: { id: string; name: string } | null = null;
+    if (!firstTyped) problems.push('Assigned Person is missing');
+    else first = findPerson(firstTyped);
+
+    const tender: ImportedTender = {
+      rfqCode, name, company, portal: value('portal'),
+      openingDate: '', deadline: '', paymentStatus: '',
+      assignedTo: first?.id ?? '', assignedToName: first?.name ?? '', assignedTo2: '', assignedTo2Name: '',
+      status: 'running', priority: '', estimatedValue: null, bidBondRequired: null,
+      submissionDate: '', contactPerson: value('contactPerson'), followUpDate: '', description: value('description'),
+    };
+
+    // The remaining checks, in the sheet's column order.
+    for (const { field } of [...columns].sort((a, b) => a.index - b.index)) {
+      const typed = value(field);
+      const label = COLUMN_LABELS[field] ?? field;
+      switch (field) {
+        case 'openingDate': case 'deadline': case 'submissionDate': case 'followUpDate': {
+          const iso = toIsoDate(raw(field));
+          if (iso === null) problems.push(`"${typed}" is not a date (${label})`);
+          else tender[field] = iso;
+          break;
+        }
+        case 'paymentStatus': case 'priority': {
+          const key = wordKey(typed);
+          const allowed: readonly string[] = field === 'paymentStatus' ? Object.keys(PAYMENT_LABELS) : Object.keys(PRIORITY_LABELS);
+          if (key && !allowed.includes(key)) problems.push(`Unknown ${label} "${typed}"`);
+          else (tender as Record<string, unknown>)[field] = key;
+          break;
+        }
+        case 'status': {
+          const status = STATUS_WORDS[wordKey(typed)];
+          if (!status) problems.push(`Unknown ${label} "${typed}"`);
+          else tender.status = status;
+          break;
+        }
+        case 'bidBondRequired': {
+          const cell = raw(field);
+          if (typeof cell === 'boolean') tender.bidBondRequired = cell;
+          else if (typed) {
+            const answer = BID_BOND_WORDS[typed.toLowerCase()];
+            if (answer === undefined) problems.push(`Unknown ${label} "${typed}"`);
+            else tender.bidBondRequired = answer;
+          }
+          break;
+        }
+        case 'estimatedValue': {
+          const cell = raw(field);
+          if (typeof cell === 'number') tender.estimatedValue = cell;
+          else if (typed) {
+            const amount = Number(typed.replace(/[,\s]/g, ''));
+            if (Number.isFinite(amount)) tender.estimatedValue = amount;
+            else problems.push('Estimated Value is not a number');
+          }
+          break;
+        }
+        case 'assignedTo2': {
+          const typed2 = personText('assignedTo2');
+          const second = typed2 ? findPerson(typed2) : null;
+          if (second) { tender.assignedTo2 = second.id; tender.assignedTo2Name = second.name; }
+          break;
+        }
+        default:
+          break;
+      }
+    }
+
+    if (problems.length) {
+      result.problems.push({ row, name, problems });
+    } else {
+      result.ready.push({ row, tender });
+      if (tender.status === 'awarded') result.awarded += 1;
+    }
+  }
+  return result;
+}
