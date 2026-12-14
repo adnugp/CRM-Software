@@ -176,7 +176,7 @@ const STATUS_WORDS: Record<string, TenderStatus> = {
 const BID_BOND_WORDS: Record<string, boolean> = { yes: true, y: true, true: true, no: false, n: false, false: false };
 
 /** A lookup that ignores built-in object names such as "constructor". */
-function lookup<T>(table: Record<string, T>, key: string): T | undefined {
+export function lookup<T>(table: Record<string, T>, key: string): T | undefined {
   return Object.prototype.hasOwnProperty.call(table, key) ? table[key] : undefined;
 }
 
@@ -184,11 +184,13 @@ function lookup<T>(table: Record<string, T>, key: string): T | undefined {
 export const MAX_ROWS = 2000;
 const HEADER_SEARCH_ROWS = 10;
 
-const headerKey = (cell: Cell) => text(cell).toLowerCase().replace(/\([^)]*\)/g, '').replace(/[^a-z0-9]/g, '');
+/** A column name reduced to letters and digits, ignoring anything in brackets. */
+export const headerKey = (cell: Cell) => text(cell).toLowerCase().replace(/\([^)]*\)/g, '').replace(/[^a-z0-9]/g, '');
 const wordKey = (value: string) => value.toLowerCase().replace(/[^a-z]/g, '');
-const nameKey = (value: string) => value.trim().toLowerCase().replace(/\s+/g, ' ');
+export const nameKey = (value: string) => value.trim().toLowerCase().replace(/\s+/g, ' ');
 
-function text(cell: Cell): string {
+/** A cell as trimmed text (dates as YYYY-MM-DD). */
+export function text(cell: Cell): string {
   if (cell === null || cell === undefined) return '';
   if (cell instanceof Date) return toIsoDate(cell) ?? '';
   return String(cell).trim();

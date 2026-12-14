@@ -245,9 +245,15 @@ export interface Partner {
   organizationId?: string;
   email: string;
   phone: string;
+  /** May be empty for partners added by bulk upload. */
   partnershipType: string;
   category?: string;
+  /** YYYY-MM-DD, or empty. */
   since: string;
+  /** Services the partner offers; empty or missing means none (NA). */
+  services?: string[];
+  /** Licenses the partner holds; empty or missing means none (NA). */
+  licenses?: string[];
   status: 'active' | 'inactive';
   createdAt?: Date;
 }

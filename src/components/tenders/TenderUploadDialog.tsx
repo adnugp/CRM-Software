@@ -5,13 +5,14 @@ import { useData } from '@/contexts/DataContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useWorkspace } from '@/contexts/WorkspaceContext';
 import { assignablePeople } from '@/lib/team';
-import { DEFAULT_PLATFORMS, readRegister, saveImported, type Cell, type RegisterResult } from '@/lib/tender-register';
+import { DEFAULT_PLATFORMS, readRegister, saveImported, type RegisterResult } from '@/lib/tender-register';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { toast } from '@/hooks/use-toast';
 import { requestUploadSummary } from '@/services/firestore';
+import { readRowsInBackground } from '@/lib/read-sheet';
 
 interface Props {
   open: boolean;
@@ -24,24 +25,6 @@ const NO_DIVISION = 'none';
 type Phase = 'pick' | 'reading' | 'review' | 'saving';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
-/** Read the sheet in a background worker, so a large file can't freeze the page. */
-function readRowsInBackground(data: ArrayBuffer): Promise<Cell[][]> {
-  if (typeof Worker === 'undefined') return import('@/lib/tender-excel').then(m => m.readSheetRows(data));
-  return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL('../../lib/tender-excel.worker.ts', import.meta.url), { type: 'module' });
-    worker.onmessage = (event: MessageEvent<{ rows?: Cell[][]; error?: string }>) => {
-      worker.terminate();
-      if (event.data.rows) resolve(event.data.rows);
-      else reject(new Error(event.data.error ?? 'Could not read the file'));
-    };
-    worker.onerror = (event) => {
-      worker.terminate();
-      reject(new Error(event.message || 'Could not read the file'));
-    };
-    worker.postMessage(data, [data]);
-  });
-}
 
 /**
  * Tenders → "Bulk upload": download the template, upload a filled sheet (or
@@ -116,7 +99,7 @@ const TenderUploadDialog: React.FC<Props> = ({ open, onOpenChange }) => {
     }
     setPhase('reading');
     try {
-      const rows = await readRowsInBackground(await file.arrayBuffer());
+      const rows = await readRowsInBackground(await file.arrayBuffer(), 'tenders');
       const read = readRegister(rows, { people, existing: tenders });
       if (read.error) {
         setError(read.error);

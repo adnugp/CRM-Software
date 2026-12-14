@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import LoadError from '@/components/ui/LoadError';
-import { Mail, Phone, Building, Calendar, Pencil, Trash2, Tags } from 'lucide-react';
+import { Mail, Phone, Building, Calendar, Pencil, Trash2, Tags, Upload, Wrench } from 'lucide-react';
 import MainLayout from '@/components/layout/MainLayout';
 import PageHeader from '@/components/ui/PageHeader';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -8,10 +8,19 @@ import SearchInput from '@/components/ui/SearchInput';
 import FilterDropdown from '@/components/ui/FilterDropdown';
 import DeleteConfirmDialog from '@/components/ui/DeleteConfirmDialog';
 import PartnerForm, { type PartnerFormData } from '@/components/forms/PartnerForm';
+import PartnerUploadDialog from '@/components/partners/PartnerUploadDialog';
+import PartnerDetailsDialog from '@/components/partners/PartnerDetailsDialog';
 import { Button } from '@/components/ui/button';
 import { Partner } from '@/types';
 import { toast } from '@/hooks/use-toast';
 import { useData } from '@/contexts/DataContext';
+import { formatTenderDate } from '@/lib/tender-register';
+
+/** "3 services", "1 license", or "No services". */
+const countText = (items: string[] | undefined, one: string) => {
+  const n = items?.length ?? 0;
+  return n ? `${n} ${one}${n === 1 ? '' : 's'}` : `No ${one}s`;
+};
 
 const Partners: React.FC = () => {
   const { partners: partnersList, addPartner, updatePartner, deletePartner, loadErrors } = useData();
@@ -21,9 +30,11 @@ const Partners: React.FC = () => {
   const [editingPartner, setEditingPartner] = useState<Partner | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [partnerToDelete, setPartnerToDelete] = useState<Partner | null>(null);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [viewing, setViewing] = useState<Partner | null>(null);
 
   const partnershipTypes = useMemo(() => {
-    const types = [...new Set(partnersList.map(p => p.partnershipType))];
+    const types = [...new Set(partnersList.map(p => p.partnershipType).filter(Boolean))];
     return types.map(t => ({ value: t, label: t }));
   }, [partnersList]);
 
@@ -33,7 +44,9 @@ const Partners: React.FC = () => {
       const matchesSearch = !searchQuery ||
         (p.name || '').toLowerCase().includes(query) ||
         (p.company || '').toLowerCase().includes(query) ||
-        (p.partnershipType || '').toLowerCase().includes(query);
+        (p.email || '').toLowerCase().includes(query) ||
+        (p.partnershipType || '').toLowerCase().includes(query) ||
+        [...(p.services ?? []), ...(p.licenses ?? [])].some(item => item.toLowerCase().includes(query));
       const matchesType = !typeFilter || typeFilter === 'all' || p.partnershipType === typeFilter;
       return matchesSearch && matchesType;
     });
@@ -73,7 +86,7 @@ const Partners: React.FC = () => {
     if (editingPartner) {
       await updatePartner(editingPartner.id, data);
     } else {
-      await addPartner(data as Omit<Partner, 'id'>);
+      await addPartner(data);
     }
     setEditingPartner(null);
   };
@@ -89,9 +102,15 @@ const Partners: React.FC = () => {
         title="Partners"
         description="Manage your business partnerships"
         action={
-          <Button className="gradient-primary text-primary-foreground" onClick={handleOpenForm}>
-            + Add Partner
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => setUploadOpen(true)}>
+              <Upload className="mr-2 h-4 w-4" />
+              Bulk upload
+            </Button>
+            <Button className="gradient-primary text-primary-foreground" onClick={handleOpenForm}>
+              + Add Partner
+            </Button>
+          </div>
         }
       />
 
@@ -100,7 +119,7 @@ const Partners: React.FC = () => {
         <SearchInput
           value={searchQuery}
           onChange={setSearchQuery}
-          placeholder="Search partners..."
+          placeholder="Search name, company, service…"
           className="w-full sm:w-64"
         />
         <FilterDropdown
@@ -126,8 +145,14 @@ const Partners: React.FC = () => {
                     {partner.name.charAt(0)}
                   </div>
                   <div>
-                    <h3 className="font-semibold text-foreground">{partner.name}</h3>
-                    <p className="text-sm text-muted-foreground">{partner.partnershipType}</p>
+                    <button
+                      type="button"
+                      onClick={() => setViewing(partner)}
+                      className="text-left font-semibold text-foreground hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+                    >
+                      {partner.name}
+                    </button>
+                    {partner.partnershipType && <p className="text-sm text-muted-foreground">{partner.partnershipType}</p>}
                     {partner.category && (
                       <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded-full mt-0.5">
                         <Tags className="h-3 w-3" />
@@ -144,22 +169,34 @@ const Partners: React.FC = () => {
                   <Building className="h-4 w-4 text-muted-foreground" />
                   <span className="text-foreground">{partner.company}</span>
                 </div>
+              {partner.email && (
+                <div className="flex items-center gap-2 text-sm">
+                  <Mail className="h-4 w-4 text-muted-foreground" />
+                  <a href={`mailto:${partner.email}`} className="text-primary hover:underline truncate">
+                    {partner.email}
+                  </a>
+                </div>
+              )}
+              {partner.phone && (
+                <div className="flex items-center gap-2 text-sm">
+                  <Phone className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-foreground">{partner.phone}</span>
+                </div>
+              )}
               <div className="flex items-center gap-2 text-sm">
-                <Mail className="h-4 w-4 text-muted-foreground" />
-                <a href={`mailto:${partner.email}`} className="text-primary hover:underline truncate">
-                  {partner.email}
-                </a>
+                <Wrench className="h-4 w-4 text-muted-foreground" />
+                <button type="button" onClick={() => setViewing(partner)} className="text-muted-foreground hover:text-primary hover:underline">
+                  {countText(partner.services, 'service')} · {countText(partner.licenses, 'license')}
+                </button>
               </div>
-              <div className="flex items-center gap-2 text-sm">
-                <Phone className="h-4 w-4 text-muted-foreground" />
-                <span className="text-foreground">{partner.phone}</span>
-              </div>
-              <div className="flex items-center gap-2 text-sm">
-                <Calendar className="h-4 w-4 text-muted-foreground" />
-                <span className="text-muted-foreground">
-                  Partner since {new Date(partner.since).toLocaleDateString()}
-                </span>
-              </div>
+              {partner.since && (
+                <div className="flex items-center gap-2 text-sm">
+                  <Calendar className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-muted-foreground">
+                    Partner since {formatTenderDate(partner.since)}
+                  </span>
+                </div>
+              )}
             </div>
 
             <div className="mt-4 pt-4 border-t border-border flex gap-2">
@@ -186,6 +223,14 @@ const Partners: React.FC = () => {
         onOpenChange={setFormOpen}
         partner={editingPartner}
         onSubmit={handleFormSubmit}
+      />
+
+      <PartnerUploadDialog open={uploadOpen} onOpenChange={setUploadOpen} />
+
+      <PartnerDetailsDialog
+        partner={viewing}
+        onOpenChange={open => !open && setViewing(null)}
+        onEdit={p => { setViewing(null); handleEdit(p); }}
       />
 
       <DeleteConfirmDialog

@@ -8,7 +8,7 @@ import {
 
 type ExcelModule = typeof import('exceljs');
 
-async function loadExcel(): Promise<ExcelModule> {
+export async function loadExcel(): Promise<ExcelModule> {
   const mod = await import('exceljs');
   // CommonJS default in Node and in the browser bundle; named exports otherwise.
   return (mod as unknown as { default?: ExcelModule }).default ?? mod;
@@ -109,14 +109,15 @@ function plain(value: unknown): Cell {
 }
 
 /**
- * The rows of the "Tenders" sheet (or the first sheet), from row 1, keeping
- * blank rows so row numbers match the sheet. Cells are by column position.
+ * The rows of the sheet with this name ("Tenders" by default, or the first
+ * sheet), from row 1, keeping blank rows so row numbers match the sheet.
+ * Cells are by column position. Also used for partner sheets.
  */
-export async function readSheetRows(data: ArrayBuffer): Promise<Cell[][]> {
+export async function readSheetRows(data: ArrayBuffer, sheet = 'tenders'): Promise<Cell[][]> {
   const ExcelJS = await loadExcel();
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(data);
-  const ws = wb.worksheets.find(sheet => sheet.name.trim().toLowerCase() === 'tenders') ?? wb.worksheets[0];
+  const ws = wb.worksheets.find(s => s.name.trim().toLowerCase() === sheet.toLowerCase()) ?? wb.worksheets[0];
   if (!ws) return [];
   const rows: Cell[][] = [];
   for (let r = 1; r <= ws.rowCount; r++) {

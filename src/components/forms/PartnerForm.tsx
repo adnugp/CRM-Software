@@ -29,20 +29,37 @@ import {
 import { Partner } from '@/types';
 import { toast } from '@/hooks/use-toast';
 import { trySave } from '@/lib/trySave';
+import { PARTNER_LIMITS, listText, parseList } from '@/lib/partner-register';
 
+/** Services or licenses typed as "CCTV, BMS": the same limits as the bulk upload. */
+const listField = (many: string) => z.string().max(10000).refine(
+  value => parseList(value).every(item => item.length <= PARTNER_LIMITS.item),
+  `Each of the ${many} must be ${PARTNER_LIMITS.item} characters or less`,
+).refine(
+  value => parseList(value).length <= PARTNER_LIMITS.items,
+  `At most ${PARTNER_LIMITS.items} ${many}`,
+);
+
+// Email, phone, partnership type and date are optional, as for partners
+// added by bulk upload, so those partners can still be edited and saved.
 const partnerSchema = z.object({
-  name: z.string().min(1, 'Name is required').max(100, 'Name must be less than 100 characters'),
-  company: z.string().min(1, 'Company is required').max(100, 'Company must be less than 100 characters'),
-  email: z.string().email('Invalid email address').max(255, 'Email must be less than 255 characters'),
-  phone: z.string().min(1, 'Phone is required').max(20, 'Phone must be less than 20 characters'),
-  partnershipType: z.string().min(1, 'Partnership type is required'),
+  name: z.string().trim().min(1, 'Name is required').max(PARTNER_LIMITS.name, `Name must be ${PARTNER_LIMITS.name} characters or less`),
+  company: z.string().trim().min(1, 'Company is required').max(PARTNER_LIMITS.company, `Company must be ${PARTNER_LIMITS.company} characters or less`),
+  email: z.union([z.literal(''), z.string().trim().email('Invalid email address').max(PARTNER_LIMITS.email, 'Email is too long')]),
+  phone: z.string().trim().max(PARTNER_LIMITS.phone, `Phone must be ${PARTNER_LIMITS.phone} characters or less`),
+  servicesText: listField('services'),
+  licensesText: listField('licenses'),
+  partnershipType: z.string().optional(),
   category: z.string().optional(),
   partnershipTypeOther: z.string().optional(),
-  since: z.string().min(1, 'Partnership date is required'),
+  since: z.string().optional(),
   status: z.enum(['active', 'inactive']),
 });
 
-export type PartnerFormData = z.infer<typeof partnerSchema>;
+type PartnerFormValues = z.infer<typeof partnerSchema>;
+
+/** What the form saves. */
+export type PartnerFormData = Omit<Partner, 'id' | 'createdAt' | 'organizationId'>;
 
 interface PartnerFormProps {
   open: boolean;
@@ -50,6 +67,11 @@ interface PartnerFormProps {
   partner?: Partner | null;
   onSubmit: (data: PartnerFormData) => void | Promise<void>;
 }
+
+const EMPTY: PartnerFormValues = {
+  name: '', company: '', email: '', phone: '', servicesText: '', licensesText: '',
+  partnershipType: '', category: '', partnershipTypeOther: '', since: '', status: 'active',
+};
 
 const partnershipTypes = [
   'Strategic Partner',
@@ -79,60 +101,49 @@ const PartnerForm: React.FC<PartnerFormProps> = ({
   const isEditing = !!partner;
   const [otherSpecify, setOtherSpecify] = React.useState('');
 
-  const form = useForm<PartnerFormData>({
+  const form = useForm<PartnerFormValues>({
     resolver: zodResolver(partnerSchema),
-    defaultValues: {
-      name: partner?.name || '',
-      company: partner?.company || '',
-      email: partner?.email || '',
-      phone: partner?.phone || '',
-      partnershipType: partner?.partnershipType || '',
-      category: partner?.category || '',
-      partnershipTypeOther: '',
-      since: partner?.since || '',
-      status: partner?.status || 'active',
-    },
+    defaultValues: EMPTY,
   });
 
   React.useEffect(() => {
     if (partner) {
-      const isOther = !partnershipTypes.includes(partner.partnershipType);
+      const type = partner.partnershipType || '';
+      const isOther = !!type && !partnershipTypes.includes(type);
       form.reset({
-        name: partner.name,
-        company: partner.company,
-        email: partner.email,
-        phone: partner.phone,
-        partnershipType: isOther ? 'Others' : partner.partnershipType,
+        name: partner.name || '',
+        company: partner.company || '',
+        email: partner.email || '',
+        phone: partner.phone || '',
+        servicesText: listText(partner.services),
+        licensesText: listText(partner.licenses),
+        partnershipType: isOther ? 'Others' : type,
         category: partner.category || '',
-        partnershipTypeOther: isOther ? partner.partnershipType : '',
-        since: partner.since,
-        status: partner.status,
+        partnershipTypeOther: isOther ? type : '',
+        since: partner.since || '',
+        status: partner.status || 'active',
       });
-      if (isOther) setOtherSpecify(partner.partnershipType);
+      setOtherSpecify(isOther ? type : '');
     } else {
-      form.reset({
-        name: '',
-        company: '',
-        email: '',
-        phone: '',
-        partnershipType: '',
-        category: '',
-        partnershipTypeOther: '',
-        since: '',
-        status: 'active',
-      });
+      form.reset(EMPTY);
       setOtherSpecify('');
     }
   }, [partner, form]);
 
   const watchedPartnershipType = form.watch('partnershipType');
 
-  const handleSubmit = async (data: PartnerFormData) => {
-    const payload = {
-      ...data,
-      partnershipType: data.partnershipType === 'Others' && data.partnershipTypeOther
-        ? data.partnershipTypeOther
-        : data.partnershipType,
+  const handleSubmit = async (data: PartnerFormValues) => {
+    const payload: PartnerFormData = {
+      name: data.name,
+      company: data.company,
+      email: data.email.toLowerCase(),
+      phone: data.phone,
+      services: parseList(data.servicesText),
+      licenses: parseList(data.licensesText),
+      partnershipType: (data.partnershipType === 'Others' ? data.partnershipTypeOther : data.partnershipType) || '',
+      category: data.category || '',
+      since: data.since || '',
+      status: data.status,
     };
     if (!(await trySave(() => onSubmit(payload)))) return;
     toast({
@@ -140,7 +151,7 @@ const PartnerForm: React.FC<PartnerFormProps> = ({
       description: `${data.name} has been ${isEditing ? 'updated' : 'added'} successfully.`,
     });
     onOpenChange(false);
-    form.reset();
+    form.reset(EMPTY);
   };
 
   return (
@@ -149,7 +160,7 @@ const PartnerForm: React.FC<PartnerFormProps> = ({
         <DialogHeader>
           <DialogTitle>{isEditing ? 'Edit Partner' : 'Add New Partner'}</DialogTitle>
           <DialogDescription>
-            Enter partner contact details, partnership type, date, and status.
+            Name and company are required. Separate several services or licenses with commas.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -188,7 +199,7 @@ const PartnerForm: React.FC<PartnerFormProps> = ({
                 name="email"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Email</FormLabel>
+                    <FormLabel>Email <span className="font-normal text-muted-foreground">(optional)</span></FormLabel>
                     <FormControl>
                       <Input type="email" placeholder="Enter email" {...field} />
                     </FormControl>
@@ -202,7 +213,7 @@ const PartnerForm: React.FC<PartnerFormProps> = ({
                 name="phone"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Phone</FormLabel>
+                    <FormLabel>Phone Number <span className="font-normal text-muted-foreground">(optional)</span></FormLabel>
                     <FormControl>
                       <Input placeholder="Enter phone" {...field} />
                     </FormControl>
@@ -214,10 +225,38 @@ const PartnerForm: React.FC<PartnerFormProps> = ({
 
             <FormField
               control={form.control}
+              name="servicesText"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Services</FormLabel>
+                  <FormControl>
+                    <Input placeholder="e.g. CCTV, Access control, BMS (leave empty if none)" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="licensesText"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Licenses</FormLabel>
+                  <FormControl>
+                    <Input placeholder="e.g. Civil Defence, SIRA (leave empty if none)" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
               name="partnershipType"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Partnership Type</FormLabel>
+                  <FormLabel>Partnership Type <span className="font-normal text-muted-foreground">(optional)</span></FormLabel>
                   <Select onValueChange={(v) => { field.onChange(v); if (v !== 'Others') setOtherSpecify(''); }} value={field.value || ''}>
                     <FormControl>
                       <SelectTrigger>
@@ -284,7 +323,7 @@ const PartnerForm: React.FC<PartnerFormProps> = ({
                 name="since"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Partner Since</FormLabel>
+                    <FormLabel>Partner Since <span className="font-normal text-muted-foreground">(optional)</span></FormLabel>
                     <FormControl>
                       <Input type="date" {...field} />
                     </FormControl>

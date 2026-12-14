@@ -194,9 +194,10 @@ const ENTRIES: HelpEntry[] = [
       title: 'Partners',
       intro: 'The companies you work with: suppliers, subcontractors and partners.',
       steps: [
-        'Click "Add Partner" and fill in the company and contact details.',
-        'Open a partner to update their details or the type of partnership.',
-        'Use the search to find a partner quickly.',
+        'Click "Add Partner" and fill in the company and contact details, services and licenses.',
+        'Use "Bulk upload" to add many partners at once from the Excel template.',
+        'Click a partner\'s name to see all their services and licenses, or to edit them.',
+        'Search by name, company, service or license.',
       ],
     },
   },
