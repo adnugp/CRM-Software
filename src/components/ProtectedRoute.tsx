@@ -1,5 +1,6 @@
 import React from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
+import { rememberReturnPath } from '@/lib/return-path';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/types';
 import { Loader2 } from 'lucide-react';
@@ -23,12 +24,15 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   allowedRoles = ['admin', 'user', 'manager'] 
 }) => {
   const { user, isAuthenticated, loading } = useAuth();
+  const location = useLocation();
 
   if (loading) {
     return <FullPageLoader />;
   }
 
   if (!isAuthenticated) {
+    // Come back here after signing in (e.g. a tender link from an email).
+    rememberReturnPath(sessionStorage, location.pathname + location.search);
     return <Navigate to="/login" replace />;
   }
 

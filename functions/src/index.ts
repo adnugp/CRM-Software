@@ -7,7 +7,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { logger, setGlobalOptions } from 'firebase-functions/v2';
 import { onDocumentCreated, onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
-import { assignedMail, newAssignees, sendOnce, uploadSummaryMail, type TenderData } from './mail-logic.js';
+import { assignedMail, newAssignees, sendOnce, sendToEach, uploadSummaryMail, type TenderData } from './mail-logic.js';
 import { SECRETS, appUrl, claim, deliverer, release, senderName } from './delivery.js';
 import { recipient } from './recipients.js';
 import { runReminders } from './reminders.js';
@@ -19,7 +19,7 @@ const db = getFirestore();
 
 /** Assignment email when someone is newly given a tender. */
 export const onTenderWritten = onDocumentWritten(
-  { document: 'workspaces/{ws}/tenders/{tenderId}', retry: true, secrets: SECRETS },
+  { document: 'workspaces/{ws}/tenders/{tenderId}', retry: true, timeoutSeconds: 120, secrets: SECRETS },
   async (event) => {
     const before = event.data?.before.exists ? (event.data.before.data() as TenderData) : null;
     const after = event.data?.after.exists ? (event.data.after.data() as TenderData) : null;
@@ -28,11 +28,11 @@ export const onTenderWritten = onDocumentWritten(
     const { ws, tenderId } = event.params;
     const from = await senderName(db, ws);
     const deliver = deliverer(db);
-    for (const personId of people) {
+    await sendToEach(people, async (personId) => {
       const person = await recipient(db, ws, personId);
       if (!person) {
         logger.info('No email for tender assignee', { ws, tenderId, personId });
-        continue;
+        return;
       }
       await sendOnce(
         claim(db),
@@ -40,13 +40,13 @@ export const onTenderWritten = onDocumentWritten(
         `${ws}_${tenderId}_assigned_${personId}_${event.id}`,
         release(db),
       );
-    }
+    });
   },
 );
 
 /** One "tenders assigned to you" email per person for a bulk upload. */
 export const onMailRequestCreated = onDocumentCreated(
-  { document: 'workspaces/{ws}/mailRequests/{requestId}', retry: true, secrets: SECRETS },
+  { document: 'workspaces/{ws}/mailRequests/{requestId}', retry: true, timeoutSeconds: 300, secrets: SECRETS },
   async (event) => {
     const request = event.data?.data();
     if (!request || request.kind !== 'upload-summary' || !Array.isArray(request.tenderIds)) return;
@@ -63,11 +63,11 @@ export const onMailRequestCreated = onDocumentCreated(
     }
     const from = await senderName(db, ws);
     const deliver = deliverer(db);
-    for (const [personId, tenders] of byPerson) {
+    await sendToEach([...byPerson], async ([personId, tenders]) => {
       const person = await recipient(db, ws, personId);
       if (!person) {
         logger.info('No email for tender assignee', { ws, requestId, personId });
-        continue;
+        return;
       }
       await sendOnce(
         claim(db),
@@ -75,15 +75,20 @@ export const onMailRequestCreated = onDocumentCreated(
         `${ws}_upload_${requestId}_${personId}`,
         release(db),
       );
-    }
+    });
   },
 );
 
-/** Closing reminders, every morning at 08:00 Dubai time. */
+/**
+ * Closing reminders, every morning at 08:00 Dubai time. A run that fails or
+ * times out is retried; reminders already sent are skipped by their mailLog
+ * claims, so nobody gets one twice.
+ */
 export const dailyTenderReminders = onSchedule(
-  { schedule: '0 8 * * *', timeZone: 'Asia/Dubai', secrets: SECRETS },
+  { schedule: '0 8 * * *', timeZone: 'Asia/Dubai', timeoutSeconds: 540, retryCount: 2, secrets: SECRETS },
   async () => {
     const counts = await runReminders(db, new Date());
     logger.info('Tender reminders', counts);
+    if (counts.failed) throw new Error(`${counts.failed} tender reminders failed`);
   },
 );

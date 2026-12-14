@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { useAuth } from '@/contexts/AuthContext';
 import { sendPasswordResetEmail } from 'firebase/auth';
 import { auth } from '@/services/auth';
+import { takeReturnPath } from '@/lib/return-path';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_LOGIN_ATTEMPTS = 5;
@@ -86,7 +87,7 @@ const SignInCard: React.FC = () => {
       setFailedAttempts(0);
       localStorage.removeItem('loginFailedAttempts');
       localStorage.removeItem('loginLockoutUntil');
-      navigate('/');
+      navigate(takeReturnPath(sessionStorage));
     } else {
       const newAttempts = failedAttempts + 1;
       setFailedAttempts(newAttempts);

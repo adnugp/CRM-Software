@@ -149,3 +149,37 @@ export async function sendOnce(
   }
   return 'sent';
 }
+
+/**
+ * Whether a tender assignee may be emailed for this workspace. A login that
+ * was removed or moved to another company keeps an employee record (same id,
+ * userId set), so that record alone is not enough.
+ */
+export function canEmail(
+  employee: { status?: string; userId?: string } | undefined,
+  user: { workspaceId?: string } | undefined,
+  ws: string,
+): boolean {
+  if (!employee && !user) return false;
+  if (user && user.workspaceId !== ws) return false;
+  if (employee?.userId && !user) return false;
+  if (employee?.status === 'inactive') return false;
+  return true;
+}
+
+/**
+ * Run send for every item, even after one fails (a mistyped address must not
+ * block everyone else), then throw the first error so the function retries.
+ * Already-sent emails are skipped on retry by their mailLog claims.
+ */
+export async function sendToEach<T>(items: T[], send: (item: T) => Promise<void>): Promise<void> {
+  const errors: unknown[] = [];
+  for (const item of items) {
+    try {
+      await send(item);
+    } catch (err) {
+      errors.push(err);
+    }
+  }
+  if (errors.length) throw errors[0];
+}

@@ -1,11 +1,12 @@
 import type { Firestore } from 'firebase-admin/firestore';
+import { canEmail } from './mail-logic.js';
 
 export type Recipient = { name: string; email: string };
 
 /**
  * The name and email for a tender assignee in this workspace, or null when
- * they should not be emailed: a login that now belongs to another company,
- * an inactive hand-added employee, or nobody with an email address.
+ * they should not be emailed: a login that was removed or now belongs to
+ * another company, an inactive hand-added employee, or no email address.
  */
 export async function recipient(db: Firestore, ws: string, personId: string): Promise<Recipient | null> {
   const [employeeSnap, userSnap] = await Promise.all([
@@ -14,9 +15,7 @@ export async function recipient(db: Firestore, ws: string, personId: string): Pr
   ]);
   const employee = employeeSnap.exists ? employeeSnap.data() : undefined;
   const user = userSnap.exists ? userSnap.data() : undefined;
-  if (!employee && !user) return null;
-  if (user && user.workspaceId !== ws) return null;
-  if (employee && employee.status === 'inactive') return null;
+  if (!canEmail(employee, user, ws)) return null;
   const email = String(employee?.email || user?.email || '').trim();
   if (!email) return null;
   const name = String(user?.name || employee?.name || '').trim();

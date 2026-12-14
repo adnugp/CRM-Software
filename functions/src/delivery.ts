@@ -32,6 +32,8 @@ export function deliverer(db: Firestore): Deliver {
       host: 'smtp.gmail.com',
       port: 465,
       secure: true,
+      // Reuse one connection for a run of emails instead of logging in each time.
+      pool: true,
       auth: { user: SMTP_USER.value(), pass: SMTP_PASSWORD.value() },
     });
     await transport.sendMail({

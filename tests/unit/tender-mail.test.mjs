@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  assignedMail, formatClosingDate, newAssignees, reminderMail, reminderStage,
+  assignedMail, canEmail, formatClosingDate, sendToEach, newAssignees, reminderMail, reminderStage,
   sendOnce, todayInDubai, uploadSummaryMail,
 } from '../../functions/src/mail-logic.ts';
 
@@ -85,4 +85,25 @@ test('sendOnce sends only when the claim succeeds', async () => {
   let released = '';
   await assert.rejects(sendOnce(async () => true, async () => { throw new Error('smtp down'); }, 'id2', async id => { released = id; }), /smtp down/);
   assert.equal(released, 'id2');
+});
+
+test('canEmail: only people still in this workspace', () => {
+  assert.equal(canEmail({ status: 'active' }, undefined, 'ws1'), true); // hand-added employee
+  assert.equal(canEmail({ status: 'inactive' }, undefined, 'ws1'), false);
+  assert.equal(canEmail(undefined, { workspaceId: 'ws1' }, 'ws1'), true);
+  assert.equal(canEmail({ status: 'active', userId: 'u1' }, { workspaceId: 'ws1' }, 'ws1'), true);
+  assert.equal(canEmail({ status: 'active', userId: 'u1' }, { workspaceId: 'ws2' }, 'ws1'), false); // moved company
+  assert.equal(canEmail({ status: 'active', userId: 'u1' }, undefined, 'ws1'), false); // login removed
+  assert.equal(canEmail(undefined, undefined, 'ws1'), false);
+});
+
+test('sendToEach tries everyone, then reports failures', async () => {
+  const done = [];
+  await assert.rejects(
+    sendToEach(['a', 'bad', 'c'], async p => { if (p === 'bad') throw new Error('rejected'); done.push(p); }),
+    /rejected/,
+  );
+  assert.deepEqual(done, ['a', 'c']);
+  await sendToEach(['x'], async p => { done.push(p); });
+  assert.deepEqual(done, ['a', 'c', 'x']);
 });
