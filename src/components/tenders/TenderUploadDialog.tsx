@@ -30,7 +30,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
  * Rules for reading rows live in src/lib/tender-register.ts.
  */
 const TenderUploadDialog: React.FC<Props> = ({ open, onOpenChange }) => {
-  const { tenders, employees, addTender } = useData();
+  const { tenders, employees, addTender, loading, loadErrors } = useData();
   const { allUsers } = useAuth();
   const { divisions } = useWorkspace();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -42,6 +42,12 @@ const TenderUploadDialog: React.FC<Props> = ({ open, onOpenChange }) => {
   const [divisionId, setDivisionId] = useState(divisions[0]?.id ?? NO_DIVISION);
   const [saved, setSaved] = useState(0);
   const [makingTemplate, setMakingTemplate] = useState(false);
+
+  // Duplicates are checked against the tenders on screen, so wait until they
+  // (and the people to match names against) have loaded.
+  const notReady = loadErrors.tenders || loadErrors.employees
+    ? 'Tenders or employees could not be loaded, so duplicates cannot be checked. Reload the page and try again.'
+    : loading.tenders || loading.employees ? 'Loading tenders…' : '';
 
   const people = useMemo(() => assignablePeople(allUsers, employees), [allUsers, employees]);
   const platforms = useMemo(() => {
@@ -114,7 +120,8 @@ const TenderUploadDialog: React.FC<Props> = ({ open, onOpenChange }) => {
     setPhase('saving');
     let done = 0;
     try {
-      for (const { tender } of result.ready) {
+      // The list shows newest first, so save bottom-up to keep the sheet's order.
+      for (const { tender } of [...result.ready].reverse()) {
         await addTender({
           ...tender,
           divisionId: divisionId === NO_DIVISION ? '' : divisionId,
@@ -191,12 +198,13 @@ const TenderUploadDialog: React.FC<Props> = ({ open, onOpenChange }) => {
               }}
             />
             <div className="flex flex-wrap items-center gap-3">
-              <Button type="button" variant="outline" onClick={() => fileInput.current?.click()} disabled={phase === 'reading' || saving}>
+              <Button type="button" variant="outline" onClick={() => fileInput.current?.click()} disabled={phase === 'reading' || saving || !!notReady}>
                 {phase === 'reading' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileSpreadsheet className="mr-2 h-4 w-4" />}
                 {fileName ? 'Choose another file' : 'Choose Excel file'}
               </Button>
               {fileName && <span className="text-sm text-muted-foreground truncate max-w-[16rem]">{fileName}</span>}
             </div>
+            {notReady && <p className="text-sm text-muted-foreground">{notReady}</p>}
             {error && <p className="text-sm text-destructive">{error}</p>}
           </section>
 
@@ -250,7 +258,7 @@ const TenderUploadDialog: React.FC<Props> = ({ open, onOpenChange }) => {
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>Cancel</Button>
           <Button
             onClick={importTenders}
-            disabled={!result || result.ready.length === 0 || phase !== 'review'}
+            disabled={!result || result.ready.length === 0 || phase !== 'review' || !!notReady}
             className="gradient-primary text-primary-foreground"
           >
             {saving ? (

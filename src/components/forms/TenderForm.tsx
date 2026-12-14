@@ -38,7 +38,7 @@ import { toast } from '@/hooks/use-toast';
 import { useData } from '@/contexts/DataContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { assignablePeople } from '@/lib/team';
-import { DEFAULT_PLATFORMS, PAYMENT_LABELS, PRIORITY_LABELS, STATUS_LABELS, type TenderStatus } from '@/lib/tender-register';
+import { DEFAULT_PLATFORMS, PAYMENT_LABELS, PRIORITY_LABELS, STATUS_LABELS, TEXT_LIMITS, type TenderStatus } from '@/lib/tender-register';
 
 // Optional choices use 'none' in the form (a Select item cannot be ''), and
 // are saved as '' or null.
@@ -47,8 +47,8 @@ const NONE = 'none';
 const parseAmount = (value: string) => Number(value.replace(/[,\s]/g, ''));
 
 const tenderSchema = z.object({
-  name: z.string().min(1, 'Tender name is required').max(100, 'Name must be less than 100 characters'),
-  company: z.string().max(100, 'Entity must be less than 100 characters').optional(),
+  name: z.string().min(1, 'Tender name is required').max(TEXT_LIMITS.name, `Name must be at most ${TEXT_LIMITS.name} characters`),
+  company: z.string().max(TEXT_LIMITS.company, `Entity must be at most ${TEXT_LIMITS.company} characters`).optional(),
   clientId: z.string().optional(),
   divisionId: z.string().optional(),
   status: z.enum(['running', 'submitted', 'cancelled', 'to-be-evaluated', 'winner', 'awarded']),

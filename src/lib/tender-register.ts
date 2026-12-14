@@ -113,6 +113,9 @@ export const TEMPLATE_COLUMNS = [
   'Follow-up Date', 'Notes',
 ];
 
+/** Longest Tender Name and Entity the form accepts; uploads check the same. */
+export const TEXT_LIMITS = { name: 300, company: 200 } as const;
+
 /** The template's example row has this name; uploads skip it. */
 export const EXAMPLE_NAME = 'Example tender';
 
@@ -265,6 +268,7 @@ export function readRegister(
     };
 
     if (!name) problems.push('Tender Name is missing');
+    else if (name.length > TEXT_LIMITS.name) problems.push(`Tender Name is longer than ${TEXT_LIMITS.name} characters`);
     const firstTyped = personText('assignedTo');
     let first: { id: string; name: string } | null = null;
     if (!firstTyped) problems.push('Assigned Person is missing');
@@ -283,6 +287,9 @@ export function readRegister(
       const typed = value(field);
       const label = COLUMN_LABELS[field] ?? field;
       switch (field) {
+        case 'company':
+          if (company.length > TEXT_LIMITS.company) problems.push(`Buyer Organization is longer than ${TEXT_LIMITS.company} characters`);
+          break;
         case 'openingDate': case 'deadline': case 'submissionDate': case 'followUpDate': {
           const iso = toIsoDate(raw(field));
           if (iso === null) problems.push(`"${typed}" is not a date (${label})`);
@@ -314,12 +321,11 @@ export function readRegister(
         }
         case 'estimatedValue': {
           const cell = raw(field);
-          if (typeof cell === 'number') tender.estimatedValue = cell;
-          else if (typed) {
-            const amount = Number(typed.replace(/[,\s]/g, ''));
-            if (Number.isFinite(amount)) tender.estimatedValue = amount;
-            else problems.push('Estimated Value is not a number');
-          }
+          const amount = typeof cell === 'number' ? cell : typed ? Number(typed.replace(/[,\s]/g, '')) : null;
+          if (amount === null) break;
+          if (!Number.isFinite(amount)) problems.push('Estimated Value is not a number');
+          else if (amount < 0) problems.push('Estimated Value cannot be negative');
+          else tender.estimatedValue = amount;
           break;
         }
         case 'assignedTo2': {

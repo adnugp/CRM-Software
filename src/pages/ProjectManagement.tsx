@@ -678,7 +678,7 @@ const ProjectManagement: React.FC = () => {
                                         <p className="text-sm font-medium text-muted-foreground">Deadline</p>
                                         <div className="flex items-center gap-2">
                                             <Calendar className="h-4 w-4 text-primary" />
-                                            <span>{new Date(project.deadline).toLocaleDateString()}</span>
+                                            <span>{project.deadline ? new Date(project.deadline).toLocaleDateString() : '—'}</span>
                                         </div>
                                     </div>
                                     <div className="space-y-1">

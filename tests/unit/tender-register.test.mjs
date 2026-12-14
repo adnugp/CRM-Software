@@ -2,7 +2,7 @@
 // Run: npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { closingAlert, daysText, daysUntil, readRegister, toIsoDate } from '../../src/lib/tender-register.ts';
+import { TEXT_LIMITS, closingAlert, daysText, daysUntil, readRegister, toIsoDate } from '../../src/lib/tender-register.ts';
 
 test('toIsoDate reads Excel serials, dates and typed dates', () => {
   assert.equal(toIsoDate(46363), '2026-12-07');
@@ -94,4 +94,20 @@ test('explains a sheet without the column names', () => {
 test('refuses a sheet with more than 2,000 tenders', () => {
   const rows = Array.from({ length: 2001 }, (_, i) => ['n' + i, 'T', 'E', '', '', '', '', 'Mohamed Adnan']);
   assert.match(readRegister(sheet(...rows), { people, existing: [] }).error, /more than 2,000/);
+});
+
+test('long names fit the form limits; longer ones and negative amounts are problems', () => {
+  assert.ok(TEXT_LIMITS.name >= 300 && TEXT_LIMITS.company >= 200);
+  const longName = 'x'.repeat(108);
+  const ok = readRegister(sheet(['a', longName, 'E', '', '', '', '', 'Mohamed Adnan']), { people, existing: [] });
+  assert.equal(ok.ready.length, 1);
+  const hdr = [...header, 'Estimated Value (AED)'];
+  const rows = [['T'], hdr,
+    ['b', 'y'.repeat(TEXT_LIMITS.name + 1), 'z'.repeat(TEXT_LIMITS.company + 1), '', '', '', '', 'Mohamed Adnan', '', '', '', '', '', '', -5]];
+  const bad = readRegister(rows, { people, existing: [] });
+  assert.deepEqual(bad.problems[0].problems, [
+    `Tender Name is longer than ${TEXT_LIMITS.name} characters`,
+    `Buyer Organization is longer than ${TEXT_LIMITS.company} characters`,
+    'Estimated Value cannot be negative',
+  ]);
 });

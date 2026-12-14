@@ -323,7 +323,7 @@ const Projects: React.FC = () => {
                   <TableCell className="hidden md:table-cell">
                     <div className="flex items-center gap-2">
                       <Calendar className="h-4 w-4 text-muted-foreground" />
-                      {new Date(project.deadline).toLocaleDateString()}
+                      {project.deadline ? new Date(project.deadline).toLocaleDateString() : '—'}
                     </div>
                   </TableCell>
                   <TableCell className="hidden sm:table-cell">
