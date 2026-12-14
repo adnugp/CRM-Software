@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import LoadError from '@/components/ui/LoadError';
 import { Calendar, User, Building, Pencil, Trash2, Upload, ChevronLeft, ChevronRight, Eye, Files } from 'lucide-react';
 import TenderDetailsDialog from '@/components/tenders/TenderDetailsDialog';
+import TenderUploadDialog from '@/components/tenders/TenderUploadDialog';
 import { assignablePeople } from '@/lib/team';
 import { PRIORITY_LABELS, STATUS_LABELS, daysText, formatTenderDate, todayIso, type TenderStatus } from '@/lib/tender-register';
 import MainLayout from '@/components/layout/MainLayout';
@@ -50,6 +51,7 @@ const Tenders: React.FC = () => {
   const [documentDialogOpen, setDocumentDialogOpen] = useState(false);
   const [selectedTenderForDoc, setSelectedTenderForDoc] = useState<Tender | null>(null);
   const [detailTender, setDetailTender] = useState<Tender | null>(null);
+  const [uploadOpen, setUploadOpen] = useState(false);
   const today = todayIso();
 
   const canEdit = user?.role === 'admin' || user?.role === 'user' || user?.role === 'manager';
@@ -171,9 +173,14 @@ const Tenders: React.FC = () => {
         title="Tenders"
         description="Track and manage tender submissions"
         action={canEdit && (
-          <Button className="gradient-primary text-primary-foreground" onClick={handleOpenForm}>
-            + New Tender
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => setUploadOpen(true)}>
+              <Upload className="mr-2 h-4 w-4" /> Bulk upload
+            </Button>
+            <Button className="gradient-primary text-primary-foreground" onClick={handleOpenForm}>
+              + New Tender
+            </Button>
+          </div>
         )}
       />
 
@@ -403,6 +410,8 @@ const Tenders: React.FC = () => {
         tender={editingTender}
         onSubmit={handleFormSubmit}
       />
+
+      <TenderUploadDialog open={uploadOpen} onOpenChange={setUploadOpen} />
 
       <TenderDetailsDialog
         tender={detailTender}
