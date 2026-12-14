@@ -128,7 +128,8 @@ export type ImportedTender = {
 export type RegisterResult = {
   error?: string;
   ready: { row: number; tender: ImportedTender }[];
-  skipped: { row: number; name: string }[];
+  /** Not saved because the tender exists: "Already in the CRM" or "Same as row N". */
+  skipped: { row: number; name: string; reason: string }[];
   problems: { row: number; name: string; problems: string[] }[];
   /** Ready tenders marked Awarded: each also creates a project when saved. */
   awarded: number;
@@ -225,8 +226,9 @@ export function readRegister(
     const key = nameKey(person.name);
     peopleByName.set(key, [...(peopleByName.get(key) ?? []), person]);
   }
-  const seenNumbers = new Set(ctx.existing.map(t => numberKey(t.rfqCode ?? '')).filter(Boolean));
-  const seenNames = new Set(ctx.existing.map(t => nameEntityKey(t.name ?? '', t.company ?? '')));
+  // Key → 0 for a tender already in the CRM, or the sheet row it was first seen on.
+  const seenNumbers = new Map<string, number>(ctx.existing.map(t => [numberKey(t.rfqCode ?? ''), 0] as const).filter(([key]) => key));
+  const seenNames = new Map<string, number>(ctx.existing.map(t => [nameEntityKey(t.name ?? '', t.company ?? ''), 0] as const));
 
   for (const { row, cells } of dataRows) {
     const raw = (field: Field): Cell => {
@@ -240,11 +242,13 @@ export function readRegister(
 
     const rfqCode = value('rfqCode');
     const company = value('company');
-    const duplicate = rfqCode ? seenNumbers.has(numberKey(rfqCode)) : seenNames.has(nameEntityKey(name, company));
-    if (rfqCode) seenNumbers.add(numberKey(rfqCode));
-    seenNames.add(nameEntityKey(name, company));
-    if (duplicate) {
-      result.skipped.push({ row, name });
+    const numberSeen = numberKey(rfqCode);
+    const nameSeen = nameEntityKey(name, company);
+    const firstSeen = rfqCode ? seenNumbers.get(numberSeen) : seenNames.get(nameSeen);
+    if (rfqCode && !seenNumbers.has(numberSeen)) seenNumbers.set(numberSeen, row);
+    if (!seenNames.has(nameSeen)) seenNames.set(nameSeen, row);
+    if (firstSeen !== undefined) {
+      result.skipped.push({ row, name, reason: firstSeen === 0 ? 'Already in the CRM' : `Same as row ${firstSeen}` });
       continue;
     }
 

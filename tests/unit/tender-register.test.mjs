@@ -74,7 +74,11 @@ test('reports every problem on a row', () => {
 test('skips tenders already in the CRM or repeated in the sheet', () => {
   const existing = [{ rfqCode: 'RFQ_1', name: 'Old', company: 'X' }, { name: 'No Number', company: 'DHA' }];
   const r = readRegister(sheet([' rfq_1 ','A','E','','','','','Mohamed Adnan'], ['','no number',' dha ','','','','','Mohamed Adnan'], ['n2','B','E','','','','','Mohamed Adnan'], ['N2','B again','E','','','','','Mohamed Adnan']), { people, existing });
-  assert.deepEqual(r.skipped.map(s => s.row), [5, 6, 8]);
+  assert.deepEqual(r.skipped, [
+    { row: 5, name: 'A', reason: 'Already in the CRM' },
+    { row: 6, name: 'no number', reason: 'Already in the CRM' },
+    { row: 8, name: 'B again', reason: 'Same as row 7' },
+  ]);
   assert.deepEqual(r.ready.map(s => s.row), [7]);
 });
 
