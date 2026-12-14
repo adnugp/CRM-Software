@@ -265,6 +265,11 @@ export const moveLegacyProjectCosts = async (wsId: string, projectId: string): P
 // Tenders
 export const getTenders = async (wsId: string): Promise<Tender[]> => getCollection<Tender>(wsId, 'tenders');
 export const addTender = async (wsId: string, tender: Omit<Tender, 'id'>): Promise<string> => addDocument<Tender>(wsId, 'tenders', tender);
+
+/** Ask for one "tenders assigned to you" email per person for a bulk upload (sent by a Cloud Function). */
+export const requestUploadSummary = async (wsId: string, tenderIds: string[]): Promise<void> => {
+  await addDoc(wsCollection(wsId, 'mailRequests'), { kind: 'upload-summary', tenderIds, createdAt: serverTimestamp() });
+};
 export const updateTender = async (wsId: string, id: string, tender: Partial<Tender>): Promise<void> => updateDocument<Tender>(wsId, 'tenders', id, tender);
 export const deleteTender = async (wsId: string, id: string): Promise<void> => deleteDocument(wsId, 'tenders', id);
 

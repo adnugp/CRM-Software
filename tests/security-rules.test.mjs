@@ -219,6 +219,31 @@ describe('workspace settings', () => {
   });
 });
 
+describe('upload email requests', () => {
+  const request = (extra = {}) => ({ kind: 'upload-summary', tenderIds: ['t1'], createdAt: new Date(), ...extra });
+
+  it('staff can ask for upload summary emails', async () => {
+    await assertSucceeds(ws('employee', 'wsA').collection('mailRequests').add(request()));
+  });
+
+  it('nobody can read, change or misuse a request', async () => {
+    await assertFails(ws('admin', 'wsA').collection('mailRequests').get());
+    await assertFails(ws('admin', 'wsA').collection('mailRequests').doc('r1').set(request({ kind: 'other' })));
+    await assertFails(ws('admin', 'wsA').collection('mailRequests').add(request({ tenderIds: [] })));
+    await assertFails(ws('admin', 'wsA').collection('mailRequests').add(request({ to: 'someone@x.dev' })));
+    await assertFails(ws('clientA', 'wsA').collection('mailRequests').add(request()));
+    await assertFails(ws('adminB', 'wsA').collection('mailRequests').add(request()));
+  });
+
+  it('a request cannot be edited after it is made', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().collection('workspaces').doc('wsA').collection('mailRequests').doc('r1').set(request());
+    });
+    await assertFails(ws('admin', 'wsA').collection('mailRequests').doc('r1').update({ tenderIds: ['t2'] }));
+    await assertFails(ws('admin', 'wsA').collection('mailRequests').doc('r1').delete());
+  });
+});
+
 describe('staff inside a workspace', () => {
   it('employees can read and write business data', async () => {
     await assertSucceeds(ws('employee', 'wsA').collection('projects').get());

@@ -99,7 +99,7 @@ test('assignablePeople: staff logins plus active hand-added employees not yet li
 });
 
 test('tenderReassignment moves either assignee and nothing else', () => {
-  assert.deepEqual(tenderReassignment({ assignedTo: 'e1', assignedTo2: 'x' }, 'e1', 'u9'), { assignedTo: 'u9' });
-  assert.deepEqual(tenderReassignment({ assignedTo: 'x', assignedTo2: 'e1' }, 'e1', 'u9'), { assignedTo2: 'u9' });
+  assert.deepEqual(tenderReassignment({ assignedTo: 'e1', assignedTo2: 'x' }, 'e1', 'u9'), { assignedTo: 'u9', mergedFrom: 'e1' });
+  assert.deepEqual(tenderReassignment({ assignedTo: 'x', assignedTo2: 'e1' }, 'e1', 'u9'), { assignedTo2: 'u9', mergedFrom: 'e1' });
   assert.equal(tenderReassignment({ assignedTo: 'x' }, 'e1', 'u9'), null);
 });

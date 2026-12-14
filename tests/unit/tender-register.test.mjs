@@ -130,12 +130,17 @@ test('saves bottom-up; a tender whose project failed still counts as saved', asy
   const calls = [];
   const r = await saveImported(items, async t => { calls.push(t.name); if (t.name === 'B') throw new ProjectNotCreatedError('B'); });
   assert.deepEqual(calls, ['C', 'B', 'A']);
-  assert.deepEqual(r, { saved: 3, noProject: ['B'] });
+  assert.deepEqual(r, { saved: 3, ids: [], noProject: ['B'] });
 });
 
 test('stops at any other error, saying how many were saved', async () => {
   const progress = [];
   const r = await saveImported([{ name: 'A' }, { name: 'B' }, { name: 'C' }], async t => { if (t.name === 'B') throw new Error('offline'); }, n => progress.push(n));
-  assert.deepEqual(r, { saved: 1, noProject: [], error: 'offline' });
+  assert.deepEqual(r, { saved: 1, ids: [], noProject: [], error: 'offline' });
   assert.deepEqual(progress, [1]);
+});
+
+test('saveImported returns the new ids in save order', async () => {
+  const r = await saveImported([{ name: 'A' }, { name: 'B' }, { name: 'C' }], async t => 'id-' + t.name);
+  assert.deepEqual(r.ids, ['id-C', 'id-B', 'id-A']);
 });

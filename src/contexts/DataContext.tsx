@@ -373,7 +373,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           await handleAddProject(newProject);
         } catch (err) {
           console.error('Project from awarded tender failed:', err);
-          throw new ProjectNotCreatedError(tender.name);
+          throw new ProjectNotCreatedError(tender.name, id);
         }
       }
     }

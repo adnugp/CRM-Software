@@ -365,11 +365,13 @@ export function readRegister(
  */
 export class ProjectNotCreatedError extends Error {
   tenderName: string;
+  tenderId: string;
 
-  constructor(tenderName: string) {
+  constructor(tenderName: string, tenderId = '') {
     super(`"${tenderName}" was saved, but its project could not be created.`);
     this.name = 'ProjectNotCreatedError';
     this.tenderName = tenderName;
+    this.tenderId = tenderId;
   }
 }
 
@@ -382,20 +384,23 @@ export async function saveImported<T extends { name: string }>(
   items: T[],
   add: (item: T) => Promise<unknown>,
   onSaved?: (saved: number) => void,
-): Promise<{ saved: number; noProject: string[]; error?: string }> {
+): Promise<{ saved: number; ids: string[]; noProject: string[]; error?: string }> {
   let saved = 0;
+  const ids: string[] = [];
   const noProject: string[] = [];
   for (const item of [...items].reverse()) {
     try {
-      await add(item);
+      const id = await add(item);
+      if (typeof id === 'string') ids.push(id);
     } catch (err) {
+      if (err instanceof ProjectNotCreatedError && err.tenderId) ids.push(err.tenderId);
       if (!(err instanceof ProjectNotCreatedError)) {
-        return { saved, noProject, error: err instanceof Error ? err.message : 'Something went wrong.' };
+        return { saved, ids, noProject, error: err instanceof Error ? err.message : 'Something went wrong.' };
       }
       noProject.push(item.name);
     }
     saved += 1;
     onSaved?.(saved);
   }
-  return { saved, noProject };
+  return { saved, ids, noProject };
 }

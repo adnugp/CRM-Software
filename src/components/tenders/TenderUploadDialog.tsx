@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { toast } from '@/hooks/use-toast';
+import { requestUploadSummary } from '@/services/firestore';
 
 interface Props {
   open: boolean;
@@ -50,7 +51,7 @@ function readRowsInBackground(data: ArrayBuffer): Promise<Cell[][]> {
 const TenderUploadDialog: React.FC<Props> = ({ open, onOpenChange }) => {
   const { tenders, employees, addTender, loading, loadErrors } = useData();
   const { allUsers } = useAuth();
-  const { divisions } = useWorkspace();
+  const { divisions, workspaceId } = useWorkspace();
   const fileInput = useRef<HTMLInputElement>(null);
 
   const [phase, setPhase] = useState<Phase>('pick');
@@ -138,9 +139,19 @@ const TenderUploadDialog: React.FC<Props> = ({ open, onOpenChange }) => {
     const division = divisionId === NO_DIVISION ? '' : divisionId;
     const outcome = await saveImported(
       result.ready.map(r => r.tender),
-      tender => addTender({ ...tender, divisionId: division, clientId: '', clientName: '' } as Omit<Tender, 'id'>),
+      tender => addTender({ ...tender, fromUpload: true, divisionId: division, clientId: '', clientName: '' } as Omit<Tender, 'id'>),
       setSaved,
     );
+    // One "tenders assigned to you" email per person, sent by a Cloud Function.
+    let emailNote = '';
+    if (outcome.ids.length) {
+      try {
+        await requestUploadSummary(workspaceId, outcome.ids);
+      } catch (err) {
+        console.error('Upload summary request failed:', err);
+        emailNote = ' Assignment emails were not sent for this upload.';
+      }
+    }
     const noProject = outcome.noProject.length
       ? ` ${plural(outcome.noProject.length, 'awarded tender')} saved without a project: ${outcome.noProject.join(', ')}. Open each one and press Update to create it.`
       : '';
@@ -148,14 +159,14 @@ const TenderUploadDialog: React.FC<Props> = ({ open, onOpenChange }) => {
       console.error('Bulk upload error:', outcome.error);
       toast({
         title: `Stopped after ${outcome.saved} of ${total}`,
-        description: `${outcome.error} Upload the same file again to add the rest; saved tenders are skipped.${noProject}`,
+        description: `${outcome.error} Upload the same file again to add the rest; saved tenders are skipped.${noProject}${emailNote}`,
         variant: 'destructive',
       });
     } else {
       toast({
         title: `${plural(outcome.saved, 'tender')} added`,
-        description: noProject || undefined,
-        variant: noProject ? 'destructive' : 'default',
+        description: (noProject + emailNote).trim() || undefined,
+        variant: noProject || emailNote ? 'destructive' : 'default',
       });
     }
     onOpenChange(false);

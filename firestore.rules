@@ -415,6 +415,19 @@ service cloud.firestore {
         allow update, delete: if canWrite(ws) && role() in ['admin', 'manager'];
       }
 
+      // ---- Upload email requests ---------------------------------------
+      // Staff ask the email function for upload summaries; nobody reads or
+      // changes them afterwards (the function uses the admin SDK).
+      match /mailRequests/{requestId} {
+        allow create: if canWrite(ws) && isStaff()
+          && request.resource.data.keys().hasOnly(['kind', 'tenderIds', 'createdAt'])
+          && request.resource.data.kind == 'upload-summary'
+          && request.resource.data.tenderIds is list
+          && request.resource.data.tenderIds.size() > 0
+          && request.resource.data.tenderIds.size() <= 2000
+          && request.resource.data.createdAt is timestamp;
+      }
+
       // ---- Other business data (staff only) ----------------------------
       match /{coll}/{docId} {
         allow read: if inWs(ws) && isStaff()

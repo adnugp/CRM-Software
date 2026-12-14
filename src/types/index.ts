@@ -178,6 +178,10 @@ export interface Tender {
   submissionDate?: string;
   contactPerson?: string;
   followUpDate?: string;
+  /** Set when a bulk upload created the tender (its summary email covers it). */
+  fromUpload?: boolean;
+  /** Set by an employee merge: the old employee id this tender was moved from. */
+  mergedFrom?: string;
 }
 
 export interface Employee {

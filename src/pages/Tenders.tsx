@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import LoadError from '@/components/ui/LoadError';
 import { Calendar, User, Building, Pencil, Trash2, Upload, ChevronLeft, ChevronRight, Eye, Files } from 'lucide-react';
 import TenderDetailsDialog from '@/components/tenders/TenderDetailsDialog';
@@ -35,7 +36,8 @@ const PRIORITY_STYLES: Record<string, string> = {
 };
 
 const Tenders: React.FC = () => {
-  const { tenders, employees, addTender, updateTender, deleteTender, changeRecordList, loadErrors } = useData();
+  const { tenders, employees, addTender, updateTender, deleteTender, changeRecordList, loadErrors, loading } = useData();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { user, allUsers } = useAuth();
   const [companyFilter, setCompanyFilter] = useState('all');
   const [divisionFilter, setDivisionFilter] = useState('all');
@@ -52,6 +54,17 @@ const Tenders: React.FC = () => {
   const [selectedTenderForDoc, setSelectedTenderForDoc] = useState<Tender | null>(null);
   const [detailTender, setDetailTender] = useState<Tender | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
+
+  // Links in tender emails open /tenders?tender={id}: show that tender's details.
+  const linkedTenderId = searchParams.get('tender');
+  useEffect(() => {
+    if (!linkedTenderId || loading.tenders) return;
+    const linked = tenders.find(t => t.id === linkedTenderId);
+    if (linked) setDetailTender(linked);
+    const next = new URLSearchParams(searchParams);
+    next.delete('tender');
+    setSearchParams(next, { replace: true });
+  }, [linkedTenderId, loading.tenders, tenders, searchParams, setSearchParams]);
   const today = todayIso();
 
   const canEdit = user?.role === 'admin' || user?.role === 'user' || user?.role === 'manager';

@@ -99,11 +99,14 @@ export function assignablePeople(users: Person[], employees: EmployeeLike[]): { 
 /** What to change on a tender when employee fromId becomes toId; null when neither assignee is fromId. */
 export function tenderReassignment(
   tender: { assignedTo?: string; assignedTo2?: string }, fromId: string, toId: string,
-): { assignedTo?: string; assignedTo2?: string } | null {
-  const change: { assignedTo?: string; assignedTo2?: string } = {};
+): { assignedTo?: string; assignedTo2?: string; mergedFrom?: string } | null {
+  const change: { assignedTo?: string; assignedTo2?: string; mergedFrom?: string } = {};
   if (tender.assignedTo === fromId) change.assignedTo = toId;
   if (tender.assignedTo2 === fromId) change.assignedTo2 = toId;
-  return Object.keys(change).length ? change : null;
+  if (!Object.keys(change).length) return null;
+  // Tells the email function this is a merge (same person), so no new assignment email.
+  change.mergedFrom = fromId;
+  return change;
 }
 
 /** The project lead, everyone with a task on it, and members added by hand: each once. */
