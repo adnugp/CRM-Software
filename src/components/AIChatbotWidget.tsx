@@ -782,7 +782,7 @@ const AIChatbotWidget: React.FC = () => {
   // If chat is animating exit, show full chat with exit animation
   if (chatState.isAnimating && chatState.animationType === 'exit') {
     return (
-      <div className="fixed bottom-4 right-4 z-50 w-96 h-[700px]">
+      <div className="fixed bottom-4 right-4 z-50 w-96 h-[700px] max-h-[calc(100dvh-2rem)] max-w-[calc(100vw-2rem)]">
         <Card className={cn(
           "h-full flex flex-col border-0 overflow-hidden rounded-2xl bg-white/90 backdrop-blur-xl",
           chatState.isAnimating && chatState.animationType === 'exit' && "animate-elegantOut"
@@ -1111,7 +1111,7 @@ const AIChatbotWidget: React.FC = () => {
     <>
       {chatState.isOpen && (
         <div 
-          className="fixed bottom-4 right-4 z-50 w-96 h-[700px]"
+          className="fixed bottom-4 right-4 z-50 w-96 h-[700px] max-h-[calc(100dvh-2rem)] max-w-[calc(100vw-2rem)]"
           style={{
             animation: 'slideUp 0.3s ease-out',
             transform: 'translateY(0) scale(1)',
