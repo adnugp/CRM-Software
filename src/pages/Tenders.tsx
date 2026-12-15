@@ -1,11 +1,14 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import LoadError from '@/components/ui/LoadError';
-import { Calendar, User, Building, Pencil, Trash2, Upload, ChevronLeft, ChevronRight, Eye, Files } from 'lucide-react';
+import { Calendar, User, Building, Pencil, Trash2, Upload, ChevronLeft, ChevronRight, Eye, Files, ArrowUp, ArrowDown, ArrowUpDown, X } from 'lucide-react';
 import TenderDetailsDialog from '@/components/tenders/TenderDetailsDialog';
 import TenderUploadDialog from '@/components/tenders/TenderUploadDialog';
 import { assignablePeople } from '@/lib/team';
-import { PRIORITY_LABELS, STATUS_LABELS, daysText, formatTenderDate, todayIso, type TenderStatus } from '@/lib/tender-register';
+import { DEFAULT_PLATFORMS, PAYMENT_LABELS, PRIORITY_LABELS, STATUS_LABELS, daysText, formatTenderDate, todayIso, type TenderStatus } from '@/lib/tender-register';
+import { URGENCY_LABELS, closingUrgency, inDateRange, openFirst, sortTenders, type ClosingUrgency, type SortDirection, type TenderSortKey } from '@/lib/tender-list';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import MainLayout from '@/components/layout/MainLayout';
 import PageHeader from '@/components/ui/PageHeader';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -35,6 +38,48 @@ const PRIORITY_STYLES: Record<string, string> = {
   low: 'bg-muted text-muted-foreground border-border',
 };
 
+const priorityOptions = Object.entries(PRIORITY_LABELS).map(([value, label]) => ({ value, label }));
+const paymentOptions = Object.entries(PAYMENT_LABELS).map(([value, label]) => ({ value, label }));
+const closingOptions = Object.entries(URGENCY_LABELS).map(([value, label]) => ({ value, label }));
+
+/** Closing Date colours: red within 3 days, amber 4–7 days, green later, grey once closed. */
+const URGENCY_TEXT: Record<Exclude<ClosingUrgency, ''>, string> = {
+  soon: 'text-destructive',
+  week: 'text-warning',
+  later: 'text-success',
+  closed: 'text-muted-foreground',
+};
+const URGENCY_DOT: Record<Exclude<ClosingUrgency, ''>, string> = {
+  soon: 'bg-destructive',
+  week: 'bg-warning',
+  later: 'bg-success',
+  closed: 'bg-muted-foreground/50',
+};
+
+/** null: the default order (open tenders closing soonest first, then closed ones). */
+type Sort = { key: TenderSortKey; direction: SortDirection } | null;
+
+/** A column header that sorts: first click ascending, then descending, then back to the default order. */
+const SortHeader: React.FC<{
+  label: string; sortKey: TenderSortKey; sort: Sort; onSort: (key: TenderSortKey) => void; className?: string;
+}> = ({ label, sortKey, sort, onSort, className }) => {
+  const active = sort?.key === sortKey ? sort.direction : null;
+  const Icon = active === 'asc' ? ArrowUp : active === 'desc' ? ArrowDown : ArrowUpDown;
+  return (
+    <TableHead className={className} aria-sort={active === 'asc' ? 'ascending' : active === 'desc' ? 'descending' : 'none'}>
+      <button
+        type="button"
+        onClick={() => onSort(sortKey)}
+        className="-ml-1 inline-flex items-center gap-1 rounded-sm px-1 py-0.5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        title={active === 'asc' ? 'Sorted ascending. Click for descending.' : active === 'desc' ? 'Sorted descending. Click for the default order.' : 'Click to sort ascending.'}
+      >
+        {label}
+        <Icon className={`h-3.5 w-3.5 ${active ? 'text-foreground' : 'text-muted-foreground/60'}`} />
+      </button>
+    </TableHead>
+  );
+};
+
 const Tenders: React.FC = () => {
   const { tenders, employees, addTender, updateTender, deleteTender, changeRecordList, loadErrors, loading } = useData();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -45,6 +90,14 @@ const Tenders: React.FC = () => {
   const divisionOptions = divisions.map(d => ({ value: d.id, label: d.name }));
   const [statusFilter, setStatusFilter] = useState('all');
   const [assigneeFilter, setAssigneeFilter] = useState('all');
+  const [priorityFilter, setPriorityFilter] = useState('all');
+  const [platformFilter, setPlatformFilter] = useState('all');
+  const [paymentFilter, setPaymentFilter] = useState('all');
+  const [closingFilter, setClosingFilter] = useState('all');
+  const [dateField, setDateField] = useState<'deadline' | 'openingDate'>('deadline');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [sort, setSort] = useState<Sort>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const [editingTender, setEditingTender] = useState<Tender | null>(null);
@@ -74,7 +127,38 @@ const Tenders: React.FC = () => {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [companyFilter, divisionFilter, statusFilter, assigneeFilter, searchQuery]);
+  }, [companyFilter, divisionFilter, statusFilter, assigneeFilter, priorityFilter, platformFilter, paymentFilter,
+    closingFilter, dateField, dateFrom, dateTo, sort, searchQuery]);
+
+  const onSort = (key: TenderSortKey) => setSort(current => {
+    if (current?.key !== key) return { key, direction: 'asc' };
+    return current.direction === 'asc' ? { key, direction: 'desc' } : null;
+  });
+
+  const filtersSet = companyFilter !== 'all' || divisionFilter !== 'all' || statusFilter !== 'all' || assigneeFilter !== 'all'
+    || priorityFilter !== 'all' || platformFilter !== 'all' || paymentFilter !== 'all' || closingFilter !== 'all'
+    || dateField !== 'deadline' || !!dateFrom || !!dateTo || !!searchQuery;
+  const clearFilters = () => {
+    setCompanyFilter('all');
+    setDivisionFilter('all');
+    setStatusFilter('all');
+    setAssigneeFilter('all');
+    setPriorityFilter('all');
+    setPlatformFilter('all');
+    setPaymentFilter('all');
+    setClosingFilter('all');
+    setDateField('deadline');
+    setDateFrom('');
+    setDateTo('');
+    setSearchQuery('');
+  };
+
+  const platformOptions = useMemo(() => {
+    const used = tenders.map(t => (t.portal || '').trim()).filter(Boolean);
+    const seen = new Map<string, string>();
+    for (const p of [...DEFAULT_PLATFORMS, ...used]) if (!seen.has(p.toLowerCase())) seen.set(p.toLowerCase(), p);
+    return [...seen.values()].map(p => ({ value: p, label: p }));
+  }, [tenders]);
 
   const tenderCompanies = [...new Set(tenders.map(t => (t.company || '').trim()).filter(Boolean))].sort();
 
@@ -92,6 +176,24 @@ const Tenders: React.FC = () => {
     if (assigneeFilter !== 'all') {
       result = result.filter(t => t.assignedTo === assigneeFilter || t.assignedTo2 === assigneeFilter);
     }
+    if (priorityFilter !== 'all') {
+      result = result.filter(t => t.priority === priorityFilter);
+    }
+    if (platformFilter !== 'all') {
+      const platform = platformFilter.toLowerCase();
+      result = result.filter(t => (t.portal || '').trim().toLowerCase() === platform);
+    }
+    if (paymentFilter !== 'all') {
+      result = result.filter(t => t.paymentStatus === paymentFilter);
+    }
+    if (closingFilter !== 'all') {
+      result = result.filter(t => closingUrgency(t.deadline, today) === closingFilter);
+    }
+    if (dateFrom || dateTo) {
+      // Typed out of order (to before from) still means the range between them.
+      const [from, to] = dateFrom && dateTo && dateTo < dateFrom ? [dateTo, dateFrom] : [dateFrom, dateTo];
+      result = result.filter(t => inDateRange(t[dateField], from, to));
+    }
     if (searchQuery) {
       const query = searchQuery.toLowerCase();
       result = result.filter(t =>
@@ -104,8 +206,9 @@ const Tenders: React.FC = () => {
         (t.portal || '').toLowerCase().includes(query)
       );
     }
-    return result;
-  }, [companyFilter, divisionFilter, statusFilter, assigneeFilter, searchQuery, tenders, divisionById]);
+    return sort ? sortTenders(result, sort.key, sort.direction) : openFirst(result, today);
+  }, [companyFilter, divisionFilter, statusFilter, assigneeFilter, priorityFilter, platformFilter, paymentFilter, closingFilter,
+    dateField, dateFrom, dateTo, sort, today, searchQuery, tenders, divisionById]);
 
   const totalPages = Math.ceil(filteredTenders.length / itemsPerPage);
   const safeCurrentPage = Math.min(currentPage, Math.max(1, totalPages));
@@ -198,7 +301,7 @@ const Tenders: React.FC = () => {
       />
 
       {/* Search and Filters - Aligned in same row */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-6 animate-fade-in">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-center gap-3 mb-6 animate-fade-in">
         <SearchInput
           value={searchQuery}
           onChange={setSearchQuery}
@@ -235,6 +338,59 @@ const Tenders: React.FC = () => {
           options={staffAssigneeOptions}
           placeholder="All Assignees"
         />
+        <FilterDropdown
+          label="Priority"
+          value={priorityFilter}
+          onChange={setPriorityFilter}
+          options={priorityOptions}
+          placeholder="All Priorities"
+        />
+        <FilterDropdown
+          label="Platform"
+          value={platformFilter}
+          onChange={setPlatformFilter}
+          options={platformOptions}
+          placeholder="All Platforms"
+        />
+        <FilterDropdown
+          label="Payment"
+          value={paymentFilter}
+          onChange={setPaymentFilter}
+          options={paymentOptions}
+          placeholder="All Payments"
+        />
+        <FilterDropdown
+          label="Closing"
+          value={closingFilter}
+          onChange={setClosingFilter}
+          options={closingOptions}
+          placeholder="Any Closing"
+          className="w-[200px]"
+        />
+      </div>
+
+      {/* Date range */}
+      <div className="flex flex-wrap items-center gap-2 -mt-3 mb-6 animate-fade-in">
+        <Select value={dateField} onValueChange={v => setDateField(v as 'deadline' | 'openingDate')}>
+          <SelectTrigger className="h-10 w-[160px] bg-card" aria-label="Date to filter by"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="deadline">Closing date</SelectItem>
+            <SelectItem value="openingDate">Opening date</SelectItem>
+          </SelectContent>
+        </Select>
+        <span className="text-sm text-muted-foreground">from</span>
+        <Input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="h-10 w-[160px] bg-card" aria-label="From date" />
+        <span className="text-sm text-muted-foreground">to</span>
+        <Input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="h-10 w-[160px] bg-card" aria-label="To date" />
+        {filtersSet && (
+          <Button variant="ghost" size="sm" onClick={clearFilters} className="h-10">
+            <X className="mr-1 h-4 w-4" />
+            Clear filters
+          </Button>
+        )}
+        <span className="ml-auto text-sm text-muted-foreground">
+          {filteredTenders.length} of {tenders.length} tender{tenders.length === 1 ? '' : 's'}
+        </span>
       </div>
 
       {/* Tenders Table */}
@@ -244,18 +400,20 @@ const Tenders: React.FC = () => {
             <TableHeader>
               <TableRow className="bg-muted/50">
                 <TableHead className="hidden lg:table-cell">Rfq/Rfp Code</TableHead>
-                <TableHead>Tender Name</TableHead>
-                <TableHead className="hidden md:table-cell">Entity</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="hidden lg:table-cell">Priority</TableHead>
+                <SortHeader label="Tender Name" sortKey="name" sort={sort} onSort={onSort} />
+                <SortHeader label="Entity" sortKey="company" sort={sort} onSort={onSort} className="hidden md:table-cell" />
+                <SortHeader label="Status" sortKey="status" sort={sort} onSort={onSort} />
+                <SortHeader label="Priority" sortKey="priority" sort={sort} onSort={onSort} className="hidden lg:table-cell" />
                 <TableHead className="hidden lg:table-cell">Assigned To</TableHead>
-                <TableHead className="hidden md:table-cell">Closing Date</TableHead>
+                <SortHeader label="Closing Date" sortKey="deadline" sort={sort} onSort={onSort} className="hidden md:table-cell" />
                 <TableHead className="hidden sm:table-cell">Document</TableHead>
                 {canEdit && <TableHead>Actions</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
-              {paginatedTenders.map((tender) => (
+              {paginatedTenders.map((tender) => {
+                const urgency = closingUrgency(tender.deadline, today);
+                return (
                 <TableRow key={tender.id} className="hover:bg-muted/30 transition-colors cursor-pointer" onClick={() => setDetailTender(tender)}>
                   <TableCell className="hidden lg:table-cell">
                     <span className="text-sm font-medium">{tender.rfqCode || '-'}</span>
@@ -268,6 +426,13 @@ const Tenders: React.FC = () => {
                         className="text-left font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
                         onClick={(e) => { e.stopPropagation(); setDetailTender(tender); }}
                       >
+                        {urgency && (
+                          <span
+                            className={`mr-1.5 inline-block h-2 w-2 rounded-full align-middle md:hidden ${URGENCY_DOT[urgency]}`}
+                            title={URGENCY_LABELS[urgency]}
+                            aria-label={URGENCY_LABELS[urgency]}
+                          />
+                        )}
                         {tender.name}
                       </button>
                       {tender.company && <p className="text-sm text-muted-foreground md:hidden">{tender.company}</p>}
@@ -306,11 +471,11 @@ const Tenders: React.FC = () => {
                   </TableCell>
                   <TableCell className="hidden md:table-cell">
                     {tender.deadline ? (
-                      <div className="flex items-start gap-2">
-                        <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                      <div className={`flex items-start gap-2 ${urgency ? URGENCY_TEXT[urgency] : ''}`} title={urgency ? URGENCY_LABELS[urgency] : undefined}>
+                        <Calendar className="mt-0.5 h-4 w-4 shrink-0" />
                         <div>
-                          <p className="whitespace-nowrap">{formatTenderDate(tender.deadline)}</p>
-                          <p className="text-xs text-muted-foreground">{daysText(tender.deadline, today).endsWith('ago') ? 'closed' : daysText(tender.deadline, today)}</p>
+                          <p className="whitespace-nowrap font-medium">{formatTenderDate(tender.deadline)}</p>
+                          <p className="text-xs">{urgency === 'closed' ? 'closed' : daysText(tender.deadline, today)}</p>
                         </div>
                       </div>
                     ) : (
@@ -356,7 +521,8 @@ const Tenders: React.FC = () => {
                     </TableCell>
                   )}
                 </TableRow>
-              ))}
+                );
+              })}
             </TableBody>
           </Table>
         </div>
