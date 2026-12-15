@@ -1,6 +1,10 @@
 import React, { useState, useMemo } from 'react';
 import LoadError from '@/components/ui/LoadError';
-import { Mail, Phone, Building, Calendar, Pencil, Trash2, Tags, Upload, Wrench } from 'lucide-react';
+import { Mail, Phone, Building, Calendar, Pencil, Trash2, Tags, Upload, Wrench, ArrowUp, ArrowDown, X } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { inDateRange, type SortDirection } from '@/lib/tender-list';
+import { PARTNER_SORT_LABELS, hasItem, itemOptions, sortPartners, type PartnerSortKey } from '@/lib/partner-list';
 import MainLayout from '@/components/layout/MainLayout';
 import PageHeader from '@/components/ui/PageHeader';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -22,10 +26,24 @@ const countText = (items: string[] | undefined, one: string) => {
   return n ? `${n} ${one}${n === 1 ? '' : 's'}` : `No ${one}s`;
 };
 
+const STATUS_OPTIONS = [
+  { value: 'active', label: 'Active' },
+  { value: 'inactive', label: 'Inactive' },
+];
+const toOptions = (values: string[]) => values.map(v => ({ value: v, label: v }));
+
 const Partners: React.FC = () => {
   const { partners: partnersList, addPartner, updatePartner, deletePartner, loadErrors } = useData();
   const [searchQuery, setSearchQuery] = useState('');
-  const [typeFilter, setTypeFilter] = useState('');
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [serviceFilter, setServiceFilter] = useState('all');
+  const [licenseFilter, setLicenseFilter] = useState('all');
+  const [sinceFrom, setSinceFrom] = useState('');
+  const [sinceTo, setSinceTo] = useState('');
+  const [sortKey, setSortKey] = useState<PartnerSortKey>('name');
+  const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
   const [formOpen, setFormOpen] = useState(false);
   const [editingPartner, setEditingPartner] = useState<Partner | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -38,19 +56,47 @@ const Partners: React.FC = () => {
     return types.map(t => ({ value: t, label: t }));
   }, [partnersList]);
 
+  const categoryOptions = useMemo(
+    () => toOptions([...new Set(partnersList.map(p => p.category || '').filter(Boolean))].sort((a, b) => a.localeCompare(b))),
+    [partnersList]);
+  const serviceOptions = useMemo(() => toOptions(itemOptions(partnersList, 'services')), [partnersList]);
+  const licenseOptions = useMemo(() => toOptions(itemOptions(partnersList, 'licenses')), [partnersList]);
+
+  const filtersSet = typeFilter !== 'all' || statusFilter !== 'all' || categoryFilter !== 'all' || serviceFilter !== 'all'
+    || licenseFilter !== 'all' || !!sinceFrom || !!sinceTo || !!searchQuery;
+  const clearFilters = () => {
+    setTypeFilter('all');
+    setStatusFilter('all');
+    setCategoryFilter('all');
+    setServiceFilter('all');
+    setLicenseFilter('all');
+    setSinceFrom('');
+    setSinceTo('');
+    setSearchQuery('');
+  };
+
   const filteredPartners = useMemo(() => {
     const query = searchQuery.toLowerCase();
-    return partnersList.filter(p => {
+    // Typed out of order (to before from) still means the range between them.
+    const [from, to] = sinceFrom && sinceTo && sinceTo < sinceFrom ? [sinceTo, sinceFrom] : [sinceFrom, sinceTo];
+    const result = partnersList.filter(p => {
       const matchesSearch = !searchQuery ||
         (p.name || '').toLowerCase().includes(query) ||
         (p.company || '').toLowerCase().includes(query) ||
         (p.email || '').toLowerCase().includes(query) ||
         (p.partnershipType || '').toLowerCase().includes(query) ||
         [...(p.services ?? []), ...(p.licenses ?? [])].some(item => item.toLowerCase().includes(query));
-      const matchesType = !typeFilter || typeFilter === 'all' || p.partnershipType === typeFilter;
-      return matchesSearch && matchesType;
+      const matchesType = typeFilter === 'all' || p.partnershipType === typeFilter;
+      const matchesStatus = statusFilter === 'all' || p.status === statusFilter;
+      const matchesCategory = categoryFilter === 'all' || p.category === categoryFilter;
+      const matchesService = serviceFilter === 'all' || hasItem(p.services, serviceFilter);
+      const matchesLicense = licenseFilter === 'all' || hasItem(p.licenses, licenseFilter);
+      const matchesSince = inDateRange((p.since || '').slice(0, 10), from, to);
+      return matchesSearch && matchesType && matchesStatus && matchesCategory && matchesService && matchesLicense && matchesSince;
     });
-  }, [searchQuery, typeFilter, partnersList]);
+    return sortPartners(result, sortKey, sortDirection);
+  }, [searchQuery, typeFilter, statusFilter, categoryFilter, serviceFilter, licenseFilter, sinceFrom, sinceTo,
+    sortKey, sortDirection, partnersList]);
 
   const handleEdit = (partner: Partner) => {
     setEditingPartner(partner);
@@ -115,7 +161,7 @@ const Partners: React.FC = () => {
       />
 
       {/* Search & Filters */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-6">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-center gap-3 mb-6">
         <SearchInput
           value={searchQuery}
           onChange={setSearchQuery}
@@ -129,6 +175,72 @@ const Partners: React.FC = () => {
           options={partnershipTypes}
           placeholder="All Types"
         />
+        <FilterDropdown
+          label="Status"
+          value={statusFilter}
+          onChange={setStatusFilter}
+          options={STATUS_OPTIONS}
+          placeholder="All Statuses"
+        />
+        {categoryOptions.length > 0 && (
+          <FilterDropdown
+            label="Category"
+            value={categoryFilter}
+            onChange={setCategoryFilter}
+            options={categoryOptions}
+            placeholder="All Categories"
+          />
+        )}
+        <FilterDropdown
+          label="Service"
+          value={serviceFilter}
+          onChange={setServiceFilter}
+          options={serviceOptions}
+          placeholder="All Services"
+        />
+        <FilterDropdown
+          label="License"
+          value={licenseFilter}
+          onChange={setLicenseFilter}
+          options={licenseOptions}
+          placeholder="All Licenses"
+        />
+      </div>
+
+      {/* Partner-since range and sorting */}
+      <div className="flex flex-wrap items-center gap-2 -mt-3 mb-6">
+        <span className="text-sm text-muted-foreground">Partner since from</span>
+        <Input type="date" value={sinceFrom} onChange={e => setSinceFrom(e.target.value)} className="h-10 w-[160px] bg-card" aria-label="Partner since from" />
+        <span className="text-sm text-muted-foreground">to</span>
+        <Input type="date" value={sinceTo} onChange={e => setSinceTo(e.target.value)} className="h-10 w-[160px] bg-card" aria-label="Partner since to" />
+        <span className="ml-2 text-sm text-muted-foreground">Sort by</span>
+        <Select value={sortKey} onValueChange={v => setSortKey(v as PartnerSortKey)}>
+          <SelectTrigger className="h-10 w-[190px] bg-card" aria-label="Sort by"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {(Object.keys(PARTNER_SORT_LABELS) as PartnerSortKey[]).map(key => (
+              <SelectItem key={key} value={key}>{PARTNER_SORT_LABELS[key]}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Button
+          variant="outline"
+          size="icon"
+          className="h-10 w-10"
+          onClick={() => setSortDirection(d => (d === 'asc' ? 'desc' : 'asc'))}
+          aria-label={sortDirection === 'asc' ? 'Sorted ascending. Click for descending.' : 'Sorted descending. Click for ascending.'}
+          title={sortDirection === 'asc' ? 'Ascending. Click for descending.' : 'Descending. Click for ascending.'}
+        >
+          {sortDirection === 'asc' ? <ArrowUp className="h-4 w-4" /> : <ArrowDown className="h-4 w-4" />}
+        </Button>
+        {filtersSet && (
+          <Button variant="ghost" size="sm" onClick={clearFilters} className="h-10">
+            <X className="mr-1 h-4 w-4" />
+            Clear filters
+          </Button>
+        )}
+        <span className="ml-auto text-sm text-muted-foreground">
+          {filteredPartners.length} of {partnersList.length} partner{partnersList.length === 1 ? '' : 's'}
+        </span>
       </div>
 
       {/* Partners Grid */}
@@ -214,7 +326,7 @@ const Partners: React.FC = () => {
 
       {filteredPartners.length === 0 && (
         <div className="p-8 text-center text-muted-foreground rounded-xl border bg-card">
-          {loadErrors.partners ? <LoadError what="partners" /> : 'No partners found matching your search.'}
+          {loadErrors.partners ? <LoadError what="partners" /> : 'No partners match these filters.'}
         </div>
       )}
 
