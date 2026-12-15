@@ -156,6 +156,7 @@ const ENTRIES: HelpEntry[] = [
       intro: 'Company registrations, licences and certificates, with their expiry dates.',
       steps: [
         'Click "New Registration" and enter its type, registration date and expiry date.',
+        'To add many at once, click "Bulk upload", download the template, fill it in and upload it. You see what will be saved before anything is.',
         'The cards at the top show how many are active, pending or expired.',
         'You get an alert in the bell 30 days before something expires, so you can renew it in time.',
       ],

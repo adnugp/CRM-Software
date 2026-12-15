@@ -35,6 +35,8 @@ import { toast } from '@/hooks/use-toast';
 import { trySave } from '@/lib/trySave';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
+import { assignablePeople } from '@/lib/team';
+import { REGISTRATION_TYPES } from '@/lib/registration-register';
 
 const registrationSchema = z.object({
   name: z.string().min(1, 'Registration name is required').max(100, 'Name must be less than 100 characters'),
@@ -56,16 +58,7 @@ interface RegistrationFormProps {
   onSubmit: (data: RegistrationFormData) => void | Promise<void>;
 }
 
-const registrationTypes = [
-  'Trade License',
-  'Company Formation',
-  'VAT Registration',
-  'ISO 9001',
-  'Municipality License',
-  'Commercial License',
-  'Import/Export License',
-  'Others',
-];
+const registrationTypes = [...REGISTRATION_TYPES, 'Others'];
 
 const RegistrationForm: React.FC<RegistrationFormProps> = ({
   open,
@@ -81,10 +74,8 @@ const RegistrationForm: React.FC<RegistrationFormProps> = ({
 
   const [otherTypeSpecify, setOtherTypeSpecify] = React.useState('');
 
-  const staffAssignees = React.useMemo(() => {
-    const users = allUsers.filter(u => u.role !== 'client').map(u => ({ id: u.id, name: u.name }));
-    return users.length > 0 ? users : employees.map(e => ({ id: e.id, name: e.name }));
-  }, [allUsers, employees]);
+  // Staff logins plus hand-added employees, as the bulk upload matches names against.
+  const staffAssignees = React.useMemo(() => assignablePeople(allUsers, employees), [allUsers, employees]);
 
   const form = useForm<RegistrationFormData>({
     resolver: zodResolver(registrationSchema),

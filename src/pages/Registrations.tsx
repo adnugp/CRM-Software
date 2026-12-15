@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import LoadError from '@/components/ui/LoadError';
-import { Calendar, Building, FileCheck, Pencil, Trash2, User } from 'lucide-react';
+import { Calendar, Building, FileCheck, Pencil, Trash2, Upload, User } from 'lucide-react';
 import MainLayout from '@/components/layout/MainLayout';
 import PageHeader from '@/components/ui/PageHeader';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -8,6 +8,7 @@ import FilterDropdown from '@/components/ui/FilterDropdown';
 import SearchInput from '@/components/ui/SearchInput';
 import DeleteConfirmDialog from '@/components/ui/DeleteConfirmDialog';
 import RegistrationForm, { type RegistrationFormData } from '@/components/forms/RegistrationForm';
+import RegistrationUploadDialog from '@/components/registrations/RegistrationUploadDialog';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useAuth } from '@/contexts/AuthContext';
@@ -27,6 +28,7 @@ const Registrations: React.FC = () => {
   const divisionOptions = divisions.map(d => ({ value: d.id, label: d.name }));
   const [assigneeFilter, setAssigneeFilter] = useState('all');
   const [formOpen, setFormOpen] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(false);
   const [editingRegistration, setEditingRegistration] = useState<Registration | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [registrationToDelete, setRegistrationToDelete] = useState<Registration | null>(null);
@@ -117,9 +119,15 @@ const Registrations: React.FC = () => {
         title="Registrations"
         description="Track all company registrations and certifications"
         action={canEdit && (
-          <Button className="gradient-primary text-primary-foreground" onClick={handleOpenForm}>
-            + New Registration
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => setUploadOpen(true)}>
+              <Upload className="mr-2 h-4 w-4" />
+              Bulk upload
+            </Button>
+            <Button className="gradient-primary text-primary-foreground" onClick={handleOpenForm}>
+              + New Registration
+            </Button>
+          </div>
         )}
       />
 
@@ -297,6 +305,8 @@ const Registrations: React.FC = () => {
         registration={editingRegistration}
         onSubmit={handleFormSubmit}
       />
+
+      <RegistrationUploadDialog open={uploadOpen} onOpenChange={setUploadOpen} />
 
       <DeleteConfirmDialog
         open={deleteDialogOpen}
