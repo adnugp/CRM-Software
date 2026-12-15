@@ -54,7 +54,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
           />
         )}
         {/* Extra space at the bottom so the chat button never covers the last item. */}
-        <div className="p-4 pb-24 lg:p-6 lg:pb-24 min-h-full">
+        <div className="p-4 pb-28 lg:p-6 lg:pb-28 min-h-full">
           {children}
         </div>
       </main>

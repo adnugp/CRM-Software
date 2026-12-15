@@ -1023,7 +1023,7 @@ const AIChatbotWidget: React.FC = () => {
       <div className="fixed bottom-4 right-4 z-50">
         <div
           onClick={toggleChat}
-          className="w-32 h-32 cursor-pointer"
+          className="w-20 h-20 cursor-pointer"
           style={{
             transition: 'all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275)',
             transform: 'scale(1) translateY(0)',
