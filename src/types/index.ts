@@ -261,7 +261,8 @@ export interface Partner {
 export interface FileRecord {
   id: string;
   name: string;
-  category: string;
+  /** No longer set or shown; older records may still have one. */
+  category?: string;
   divisionId?: string;
   organizationId?: string;
   uploadedAt: string;

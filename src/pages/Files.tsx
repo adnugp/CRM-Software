@@ -25,7 +25,6 @@ const Files: React.FC = () => {
   const { user } = useAuth();
   const { files: filesList, loading, addFile, updateFile, deleteFile: deleteFileFromContext, changeRecordList, loadErrors } = useData();
   const [searchQuery, setSearchQuery] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('');
   const [divisionFilter, setDivisionFilter] = useState('');
   const [isUploadDialogOpen, setIsUploadDialogOpen] = useState(false);
   const [deleteFile, setDeleteFile] = useState<FileRecord | null>(null);
@@ -34,7 +33,6 @@ const Files: React.FC = () => {
 
   // Upload form state
   const [uploadName, setUploadName] = useState('');
-  const [uploadCategory, setUploadCategory] = useState('');
   const [uploadDivision, setUploadDivision] = useState('');
   const { divisions } = useWorkspace();
   const [uploadDocuments, setUploadDocuments] = useState<DocumentFile[]>([]);
@@ -42,26 +40,23 @@ const Files: React.FC = () => {
   const canEdit = user?.role === 'admin' || user?.role === 'user' || user?.role === 'manager';
   const isManager = user?.role === 'manager';
 
-  const categories = ['Projects', 'Tenders', 'Registrations', 'Contracts', 'Reports', 'Other'];
-
-  const categoryOptions = categories.map(cat => ({ value: cat, label: cat }));
   const divisionOptions = divisions.map(d => ({ value: d.id, label: d.name }));
 
   const filteredFiles = React.useMemo(() => {
     return filesList.filter(file => {
-      const matchesSearch = (file.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (file.category || '').toLowerCase().includes(searchQuery.toLowerCase());
-      const matchesCategory = !categoryFilter || categoryFilter === 'all' || file.category === categoryFilter;
+      const query = searchQuery.toLowerCase();
+      const matchesSearch = (file.name || '').toLowerCase().includes(query) ||
+        (file.documents ?? (file.document ? [file.document] : [])).some(doc => (doc.name || '').toLowerCase().includes(query));
       const matchesDivision = !divisionFilter || divisionFilter === 'all' || file.divisionId === divisionFilter;
-      return matchesSearch && matchesCategory && matchesDivision;
+      return matchesSearch && matchesDivision;
     });
-  }, [filesList, searchQuery, categoryFilter, divisionFilter]);
+  }, [filesList, searchQuery, divisionFilter]);
 
   const allowedExtensions = ['.pdf', '.docx', '.xlsx', '.jpg', '.jpeg', '.png', '.mp4'];
   const blockedExtensions = ['.exe', '.bat', '.sh'];
 
   const handleUpload = async () => {
-    if (!uploadName || !uploadCategory || (divisions.length > 0 && !uploadDivision) || uploadDocuments.length === 0) {
+    if (!uploadName || (divisions.length > 0 && !uploadDivision) || uploadDocuments.length === 0) {
       toast({
         title: 'Missing information',
         description: 'Please fill in all fields and upload at least one file.',
@@ -73,7 +68,6 @@ const Files: React.FC = () => {
     try {
       const fileData = {
         name: uploadName,
-        category: uploadCategory,
         divisionId: uploadDivision || undefined,
         uploadedAt: new Date().toISOString().split('T')[0],
         uploadedBy: user?.name || 'Unknown',
@@ -99,7 +93,6 @@ const Files: React.FC = () => {
 
   const resetUploadForm = () => {
     setUploadName('');
-    setUploadCategory('');
     setUploadDivision('');
     setUploadDocuments([]);
   };
@@ -198,13 +191,6 @@ const Files: React.FC = () => {
           placeholder="Search files..."
           className="sm:w-64"
         />
-        <FilterDropdown
-          label="Category"
-          value={categoryFilter}
-          onChange={setCategoryFilter}
-          options={categoryOptions}
-          placeholder="All Categories"
-        />
         {divisions.length > 0 && (
           <FilterDropdown
             label="Division"
@@ -222,7 +208,6 @@ const Files: React.FC = () => {
           <TableHeader>
             <TableRow>
               <TableHead>File Name</TableHead>
-              <TableHead>Category</TableHead>
               {divisions.length > 0 && <TableHead>Division</TableHead>}
               <TableHead>Size</TableHead>
               <TableHead>Uploaded</TableHead>
@@ -233,7 +218,7 @@ const Files: React.FC = () => {
           <TableBody>
             {filteredFiles.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="text-center py-12">
+                <TableCell colSpan={6} className="text-center py-12">
                   <FolderOpen className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
                   <p className="text-muted-foreground">{loadErrors.files ? <LoadError what="files" /> : 'No files found'}</p>
                   {canEdit && (
@@ -276,7 +261,6 @@ const Files: React.FC = () => {
                       </div>
                     </div>
                   </TableCell>
-                  <TableCell>{file.category}</TableCell>
                   {divisions.length > 0 && (
                     <TableCell><DivisionBadge divisionId={file.divisionId} /></TableCell>
                   )}
@@ -319,7 +303,7 @@ const Files: React.FC = () => {
           <DialogHeader>
             <DialogTitle>Upload File</DialogTitle>
             <DialogDescription>
-              Add a file name and category before saving the record.
+              Add a file name and choose the files before saving the record.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
@@ -331,19 +315,6 @@ const Files: React.FC = () => {
                 onChange={(e) => setUploadName(e.target.value)}
                 placeholder="Enter a name for this file"
               />
-            </div>
-            <div className="space-y-2">
-              <Label>Category</Label>
-              <Select value={uploadCategory} onValueChange={setUploadCategory}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select category" />
-                </SelectTrigger>
-                <SelectContent>
-                  {categories.map(cat => (
-                    <SelectItem key={cat} value={cat}>{cat}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
             </div>
             {divisions.length > 0 && (
               <div className="space-y-2">

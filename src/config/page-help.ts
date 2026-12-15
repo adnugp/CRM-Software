@@ -169,7 +169,7 @@ const ENTRIES: HelpEntry[] = [
       title: 'Files',
       intro: 'A shared place for company documents that are not tied to one project.',
       steps: [
-        'Click "Upload File", pick a category and division, then choose one or more files.',
+        'Click "Upload File", give it a name and division, then choose one or more files.',
         'Search and filter to find a document quickly.',
         'Use the actions in each row to download, view or remove a file.',
       ],
