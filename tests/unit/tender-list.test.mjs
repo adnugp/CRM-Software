@@ -76,3 +76,13 @@ test('default order: open tenders soonest first, then closed ones newest first, 
   ];
   assert.deepEqual(openFirst(list, TODAY).map(t => t.name), ['today', 'soon', 'later', 'closed-new', 'closed-old', 'none']);
 });
+
+test('header clicks go ascending, descending, then back to the default order', async () => {
+  const { nextSort } = await import('../../src/lib/tender-list.ts');
+  const first = nextSort(null, 'name');
+  assert.deepEqual(first, { key: 'name', direction: 'asc' });
+  const second = nextSort(first, 'name');
+  assert.deepEqual(second, { key: 'name', direction: 'desc' });
+  assert.equal(nextSort(second, 'name'), null);
+  assert.deepEqual(nextSort(second, 'status'), { key: 'status', direction: 'asc' });
+});

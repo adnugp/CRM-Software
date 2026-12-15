@@ -36,6 +36,14 @@ export function inDateRange(date: string | undefined, from: string, to: string):
 
 export type TenderSortKey = 'deadline' | 'openingDate' | 'name' | 'company' | 'priority' | 'status';
 export type SortDirection = 'asc' | 'desc';
+/** A list's chosen sort; null means its default order. */
+export type SortState<K extends string> = { key: K; direction: SortDirection } | null;
+
+/** The next sort after a header click: ascending, then descending, then the default order. */
+export function nextSort<K extends string>(current: SortState<K>, key: K): SortState<K> {
+  if (current?.key !== key) return { key, direction: 'asc' };
+  return current.direction === 'asc' ? { key, direction: 'desc' } : null;
+}
 
 type Sortable = {
   name: string; company?: string; status: string;
@@ -58,14 +66,14 @@ function sortValue(tender: Sortable, key: TenderSortKey): string | number | null
 }
 
 /**
- * A sorted copy. Ascending is soonest date, A→Z, High→Low priority, and
- * status in the tender's progress order. Tenders without the value go last
- * in both directions; ties keep their order.
+ * A sorted copy by the value `valueOf` gives: dates and text ascending
+ * (text A→Z ignoring capitals, numbers in order). Items without a value
+ * (null) go last in both directions; ties keep their order.
  */
-export function sortTenders<T extends Sortable>(list: T[], key: TenderSortKey, direction: SortDirection): T[] {
+export function sortBy<T>(list: T[], valueOf: (item: T) => string | number | null, direction: SortDirection): T[] {
   const sign = direction === 'asc' ? 1 : -1;
   return list
-    .map((tender, index) => ({ tender, index, value: sortValue(tender, key) }))
+    .map((item, index) => ({ item, index, value: valueOf(item) }))
     .sort((a, b) => {
       if (a.value === null || b.value === null) {
         if (a.value === b.value) return a.index - b.index;
@@ -76,7 +84,16 @@ export function sortTenders<T extends Sortable>(list: T[], key: TenderSortKey, d
         : String(a.value).localeCompare(String(b.value), undefined, { sensitivity: 'base', numeric: true });
       return diff === 0 ? a.index - b.index : diff * sign;
     })
-    .map(item => item.tender);
+    .map(entry => entry.item);
+}
+
+/**
+ * A sorted copy. Ascending is soonest date, A→Z, High→Low priority, and
+ * status in the tender's progress order. Tenders without the value go last
+ * in both directions; ties keep their order.
+ */
+export function sortTenders<T extends Sortable>(list: T[], key: TenderSortKey, direction: SortDirection): T[] {
+  return sortBy(list, tender => sortValue(tender, key), direction);
 }
 
 /**

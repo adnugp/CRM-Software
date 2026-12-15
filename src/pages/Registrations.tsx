@@ -1,6 +1,12 @@
 import React, { useState, useMemo } from 'react';
 import LoadError from '@/components/ui/LoadError';
-import { Calendar, Building, FileCheck, Pencil, Trash2, Upload, User } from 'lucide-react';
+import { Calendar, Building, FileCheck, Pencil, Trash2, Upload, User, X } from 'lucide-react';
+import SortHeader from '@/components/ui/SortHeader';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { inDateRange, nextSort, type SortState } from '@/lib/tender-list';
+import { daysText, todayIso } from '@/lib/tender-register';
+import { EXPIRY_LABELS, dayOf, expiryUrgency, sortRegistrations, validFirst, type ExpiryUrgency, type RegistrationSortKey } from '@/lib/registration-list';
 import MainLayout from '@/components/layout/MainLayout';
 import PageHeader from '@/components/ui/PageHeader';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -18,6 +24,28 @@ import { DivisionBadge } from '@/components/divisions/DivisionBadge';
 import { Registration } from '@/types';
 import { toast } from '@/hooks/use-toast';
 
+const EXPIRY_TEXT: Record<Exclude<ExpiryUrgency, ''>, string> = {
+  soon: 'text-destructive',
+  month: 'text-warning',
+  later: 'text-success',
+  expired: 'text-muted-foreground',
+};
+const EXPIRY_DOT: Record<Exclude<ExpiryUrgency, ''>, string> = {
+  soon: 'bg-destructive',
+  month: 'bg-warning',
+  later: 'bg-success',
+  expired: 'bg-muted-foreground/50',
+};
+const STATUS_OPTIONS = [
+  { value: 'active', label: 'Active' },
+  { value: 'pending', label: 'Pending' },
+  { value: 'expired', label: 'Expired' },
+];
+const EXPIRY_OPTIONS = (Object.keys(EXPIRY_LABELS) as Array<keyof typeof EXPIRY_LABELS>)
+  .map(value => ({ value, label: EXPIRY_LABELS[value] }));
+
+type DateField = 'expiryDate' | 'registrationDate';
+
 const Registrations: React.FC = () => {
   const { user, allUsers } = useAuth();
   const { registrations, employees, addRegistration, updateRegistration, deleteRegistration, loadErrors } = useData();
@@ -27,6 +55,15 @@ const Registrations: React.FC = () => {
   const { divisions, divisionById } = useWorkspace();
   const divisionOptions = divisions.map(d => ({ value: d.id, label: d.name }));
   const [assigneeFilter, setAssigneeFilter] = useState('all');
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [expiryFilter, setExpiryFilter] = useState('all');
+  const [dateField, setDateField] = useState<DateField>('expiryDate');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  /** null: the default order (still valid, expiring soonest first, then expired). */
+  const [sort, setSort] = useState<SortState<RegistrationSortKey>>(null);
+  const today = todayIso();
   const [formOpen, setFormOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [editingRegistration, setEditingRegistration] = useState<Registration | null>(null);
@@ -41,6 +78,25 @@ const Registrations: React.FC = () => {
   const registrationCompanies = [...new Set(registrations.map(r => r.company))];
   const companyOptions = registrationCompanies.map(c => ({ value: c, label: c }));
   const assigneeOptions = employees.map(a => ({ value: a.id, label: a.name }));
+  const typeOptions = [...new Set(registrations.map(r => r.type).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b))
+    .map(t => ({ value: t, label: t }));
+
+  const onSort = (key: RegistrationSortKey) => setSort(current => nextSort(current, key));
+  const filtersSet = companyFilter !== 'all' || divisionFilter !== 'all' || assigneeFilter !== 'all' || typeFilter !== 'all'
+    || statusFilter !== 'all' || expiryFilter !== 'all' || dateField !== 'expiryDate' || !!dateFrom || !!dateTo || !!searchQuery;
+  const clearFilters = () => {
+    setCompanyFilter('all');
+    setDivisionFilter('all');
+    setAssigneeFilter('all');
+    setTypeFilter('all');
+    setStatusFilter('all');
+    setExpiryFilter('all');
+    setDateField('expiryDate');
+    setDateFrom('');
+    setDateTo('');
+    setSearchQuery('');
+  };
 
   const filteredRegistrations = useMemo(() => {
     let result = registrations;
@@ -57,6 +113,24 @@ const Registrations: React.FC = () => {
       result = result.filter(r => r.assignedTo === assigneeFilter);
     }
 
+    if (typeFilter !== 'all') {
+      result = result.filter(r => r.type === typeFilter);
+    }
+
+    if (statusFilter !== 'all') {
+      result = result.filter(r => r.status === statusFilter);
+    }
+
+    if (expiryFilter !== 'all') {
+      result = result.filter(r => expiryUrgency(r.expiryDate, today) === expiryFilter);
+    }
+
+    if (dateFrom || dateTo) {
+      // Typed out of order (to before from) still means the range between them.
+      const [from, to] = dateFrom && dateTo && dateTo < dateFrom ? [dateTo, dateFrom] : [dateFrom, dateTo];
+      result = result.filter(r => inDateRange(dayOf(r[dateField]), from, to));
+    }
+
     if (searchQuery) {
       const query = searchQuery.toLowerCase();
       result = result.filter(r =>
@@ -67,8 +141,9 @@ const Registrations: React.FC = () => {
       );
     }
 
-    return result;
-  }, [searchQuery, companyFilter, divisionFilter, assigneeFilter, registrations]);
+    return sort ? sortRegistrations(result, sort.key, sort.direction) : validFirst(result, today);
+  }, [searchQuery, companyFilter, divisionFilter, assigneeFilter, typeFilter, statusFilter, expiryFilter,
+    dateField, dateFrom, dateTo, sort, today, registrations]);
 
   const handleEdit = (registration: Registration) => {
     setEditingRegistration(registration);
@@ -175,7 +250,7 @@ const Registrations: React.FC = () => {
       </div>
 
       {/* Search and Filters */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-6">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-center gap-3 mb-6">
         <SearchInput
           value={searchQuery}
           onChange={setSearchQuery}
@@ -205,6 +280,51 @@ const Registrations: React.FC = () => {
           options={assigneeOptions}
           placeholder="All Assignees"
         />
+        <FilterDropdown
+          label="Type"
+          value={typeFilter}
+          onChange={setTypeFilter}
+          options={typeOptions}
+          placeholder="All Types"
+        />
+        <FilterDropdown
+          label="Status"
+          value={statusFilter}
+          onChange={setStatusFilter}
+          options={STATUS_OPTIONS}
+          placeholder="All Statuses"
+        />
+        <FilterDropdown
+          label="Expiry"
+          value={expiryFilter}
+          onChange={setExpiryFilter}
+          options={EXPIRY_OPTIONS}
+          placeholder="Any Expiry"
+        />
+      </div>
+
+      {/* Date range */}
+      <div className="flex flex-wrap items-center gap-2 -mt-3 mb-6">
+        <Select value={dateField} onValueChange={v => setDateField(v as DateField)}>
+          <SelectTrigger className="h-10 w-[180px] bg-card" aria-label="Date to filter by"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="expiryDate">Expiry date</SelectItem>
+            <SelectItem value="registrationDate">Registration date</SelectItem>
+          </SelectContent>
+        </Select>
+        <span className="text-sm text-muted-foreground">from</span>
+        <Input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="h-10 w-[160px] bg-card" aria-label="From date" />
+        <span className="text-sm text-muted-foreground">to</span>
+        <Input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="h-10 w-[160px] bg-card" aria-label="To date" />
+        {filtersSet && (
+          <Button variant="ghost" size="sm" onClick={clearFilters} className="h-10">
+            <X className="mr-1 h-4 w-4" />
+            Clear filters
+          </Button>
+        )}
+        <span className="ml-auto text-sm text-muted-foreground">
+          {filteredRegistrations.length} of {registrations.length} registration{registrations.length === 1 ? '' : 's'}
+        </span>
       </div>
 
       {/* Registrations Table */}
@@ -213,24 +333,35 @@ const Registrations: React.FC = () => {
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/50">
-                <TableHead>Registration Name</TableHead>
-                <TableHead className="hidden md:table-cell">Company</TableHead>
+                <SortHeader label="Registration Name" sortKey="name" sort={sort} onSort={onSort} />
+                <SortHeader label="Company" sortKey="company" sort={sort} onSort={onSort} className="hidden md:table-cell" />
                 {divisions.length > 0 && <TableHead className="hidden md:table-cell">Division</TableHead>}
-                <TableHead className="hidden lg:table-cell">Type</TableHead>
-                <TableHead className="hidden lg:table-cell">Registration Date</TableHead>
-                <TableHead className="hidden md:table-cell">Expiry Date</TableHead>
+                <SortHeader label="Type" sortKey="type" sort={sort} onSort={onSort} className="hidden lg:table-cell" />
+                <SortHeader label="Registration Date" sortKey="registrationDate" sort={sort} onSort={onSort} className="hidden lg:table-cell" />
+                <SortHeader label="Expiry Date" sortKey="expiryDate" sort={sort} onSort={onSort} className="hidden md:table-cell" />
                 <TableHead className="hidden lg:table-cell">Assigned To</TableHead>
-                <TableHead>Status</TableHead>
+                <SortHeader label="Status" sortKey="status" sort={sort} onSort={onSort} />
                 {/* <TableHead className="hidden sm:table-cell">Document</TableHead> */}
                 {canEdit && <TableHead>Actions</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredRegistrations.map((registration) => (
+              {filteredRegistrations.map((registration) => {
+                const urgency = expiryUrgency(registration.expiryDate, today);
+                return (
                 <TableRow key={registration.id} className="hover:bg-muted/30 transition-colors">
                   <TableCell>
                     <div>
-                      <p className="font-medium text-foreground">{registration.name}</p>
+                      <p className="font-medium text-foreground">
+                        {urgency && (
+                          <span
+                            className={`mr-1.5 inline-block h-2 w-2 rounded-full align-middle md:hidden ${EXPIRY_DOT[urgency]}`}
+                            title={EXPIRY_LABELS[urgency]}
+                            aria-label={EXPIRY_LABELS[urgency]}
+                          />
+                        )}
+                        {registration.name}
+                      </p>
                       <p className="text-sm text-muted-foreground">{registration.company}</p>
                     </div>
                   </TableCell>
@@ -253,9 +384,14 @@ const Registrations: React.FC = () => {
                     </div>
                   </TableCell>
                   <TableCell className="hidden md:table-cell">
-                    <div className="flex items-center gap-2">
-                      <Calendar className="h-4 w-4 text-muted-foreground" />
-                      {new Date(registration.expiryDate).toLocaleDateString()}
+                    <div className={`flex items-center gap-2 ${urgency ? EXPIRY_TEXT[urgency] : ''}`} title={urgency ? EXPIRY_LABELS[urgency] : undefined}>
+                      <Calendar className="h-4 w-4 shrink-0" />
+                      <div>
+                        <p>{registration.expiryDate ? new Date(registration.expiryDate).toLocaleDateString() : '—'}</p>
+                        {urgency && (
+                          <p className="text-xs">{urgency === 'expired' ? 'expired' : daysText(dayOf(registration.expiryDate), today)}</p>
+                        )}
+                      </div>
                     </div>
                   </TableCell>
                   <TableCell className="hidden lg:table-cell">
@@ -287,14 +423,15 @@ const Registrations: React.FC = () => {
                     </TableCell>
                   )}
                 </TableRow>
-              ))}
+                );
+              })}
             </TableBody>
           </Table>
         </div>
 
         {filteredRegistrations.length === 0 && (
           <div className="p-8 text-center text-muted-foreground">
-            {loadErrors.registrations ? <LoadError what="registrations" /> : 'No registrations found matching your search.'}
+            {loadErrors.registrations ? <LoadError what="registrations" /> : 'No registrations match these filters.'}
           </div>
         )}
       </div>

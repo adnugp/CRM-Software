@@ -1,12 +1,13 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import LoadError from '@/components/ui/LoadError';
-import { Calendar, User, Building, Pencil, Trash2, Upload, ChevronLeft, ChevronRight, Eye, Files, ArrowUp, ArrowDown, ArrowUpDown, X } from 'lucide-react';
+import { Calendar, User, Building, Pencil, Trash2, Upload, ChevronLeft, ChevronRight, Eye, Files, X } from 'lucide-react';
 import TenderDetailsDialog from '@/components/tenders/TenderDetailsDialog';
 import TenderUploadDialog from '@/components/tenders/TenderUploadDialog';
 import { assignablePeople } from '@/lib/team';
 import { DEFAULT_PLATFORMS, PAYMENT_LABELS, PRIORITY_LABELS, STATUS_LABELS, daysText, formatTenderDate, todayIso, type TenderStatus } from '@/lib/tender-register';
-import { URGENCY_LABELS, closingUrgency, inDateRange, openFirst, sortTenders, type ClosingUrgency, type SortDirection, type TenderSortKey } from '@/lib/tender-list';
+import { URGENCY_LABELS, closingUrgency, inDateRange, nextSort, openFirst, sortTenders, type ClosingUrgency, type SortState, type TenderSortKey } from '@/lib/tender-list';
+import SortHeader from '@/components/ui/SortHeader';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import MainLayout from '@/components/layout/MainLayout';
@@ -57,28 +58,7 @@ const URGENCY_DOT: Record<Exclude<ClosingUrgency, ''>, string> = {
 };
 
 /** null: the default order (open tenders closing soonest first, then closed ones). */
-type Sort = { key: TenderSortKey; direction: SortDirection } | null;
-
-/** A column header that sorts: first click ascending, then descending, then back to the default order. */
-const SortHeader: React.FC<{
-  label: string; sortKey: TenderSortKey; sort: Sort; onSort: (key: TenderSortKey) => void; className?: string;
-}> = ({ label, sortKey, sort, onSort, className }) => {
-  const active = sort?.key === sortKey ? sort.direction : null;
-  const Icon = active === 'asc' ? ArrowUp : active === 'desc' ? ArrowDown : ArrowUpDown;
-  return (
-    <TableHead className={className} aria-sort={active === 'asc' ? 'ascending' : active === 'desc' ? 'descending' : 'none'}>
-      <button
-        type="button"
-        onClick={() => onSort(sortKey)}
-        className="-ml-1 inline-flex items-center gap-1 rounded-sm px-1 py-0.5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        title={active === 'asc' ? 'Sorted ascending. Click for descending.' : active === 'desc' ? 'Sorted descending. Click for the default order.' : 'Click to sort ascending.'}
-      >
-        {label}
-        <Icon className={`h-3.5 w-3.5 ${active ? 'text-foreground' : 'text-muted-foreground/60'}`} />
-      </button>
-    </TableHead>
-  );
-};
+type Sort = SortState<TenderSortKey>;
 
 const Tenders: React.FC = () => {
   const { tenders, employees, addTender, updateTender, deleteTender, changeRecordList, loadErrors, loading } = useData();
@@ -130,10 +110,7 @@ const Tenders: React.FC = () => {
   }, [companyFilter, divisionFilter, statusFilter, assigneeFilter, priorityFilter, platformFilter, paymentFilter,
     closingFilter, dateField, dateFrom, dateTo, sort, searchQuery]);
 
-  const onSort = (key: TenderSortKey) => setSort(current => {
-    if (current?.key !== key) return { key, direction: 'asc' };
-    return current.direction === 'asc' ? { key, direction: 'desc' } : null;
-  });
+  const onSort = (key: TenderSortKey) => setSort(current => nextSort(current, key));
 
   const filtersSet = companyFilter !== 'all' || divisionFilter !== 'all' || statusFilter !== 'all' || assigneeFilter !== 'all'
     || priorityFilter !== 'all' || platformFilter !== 'all' || paymentFilter !== 'all' || closingFilter !== 'all'
