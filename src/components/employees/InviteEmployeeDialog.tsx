@@ -95,7 +95,7 @@ const InviteEmployeeDialog: React.FC<Props> = ({ employee, onOpenChange }) => {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(link);
-      toast({ title: 'Link copied', description: 'Send it to them by email or chat.' });
+      toast({ title: 'Link copied', description: 'You can also send it to them by chat.' });
     } catch {
       toast({ title: 'Copy this link', description: link });
     }
@@ -110,7 +110,7 @@ const InviteEmployeeDialog: React.FC<Props> = ({ employee, onOpenChange }) => {
         <DialogHeader>
           <DialogTitle>Invite {employee?.name} to sign in</DialogTitle>
           <DialogDescription>
-            They get a link to set a password for {email}. When they join, this record and their login become one.
+            We email {email} a link to set their password. When they join, this record and their login become one.
           </DialogDescription>
         </DialogHeader>
 
@@ -118,7 +118,11 @@ const InviteEmployeeDialog: React.FC<Props> = ({ employee, onOpenChange }) => {
           <div className="flex justify-center py-6"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
         ) : link ? (
           <div className="space-y-2">
-            {existing && <p className="text-sm text-muted-foreground">They already have an invite waiting. Send them this link:</p>}
+            <p className="text-sm text-muted-foreground">
+              {existing
+                ? 'They already have an invite waiting; it was emailed when it was made. You can also copy the link:'
+                : 'Invite emailed. It can take a minute to arrive; ask them to check spam. You can also copy the link:'}
+            </p>
             <div className="flex flex-col gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3 sm:flex-row sm:items-center">
               <Link2 className="h-4 w-4 shrink-0 text-primary" />
               <code className="min-w-0 flex-1 truncate text-xs">{link}</code>
@@ -147,7 +151,7 @@ const InviteEmployeeDialog: React.FC<Props> = ({ employee, onOpenChange }) => {
           {!checking && !link && !planFull ? (
             <Button onClick={create} disabled={saving}>
               {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UserPlus className="mr-2 h-4 w-4" />}
-              Create invite link
+              Send invite
             </Button>
           ) : (
             <Button variant="outline" onClick={() => onOpenChange(false)}>Done</Button>

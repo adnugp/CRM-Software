@@ -139,7 +139,7 @@ const TeamInvites: React.FC = () => {
   const copy = async (link: string) => {
     try {
       await navigator.clipboard.writeText(link);
-      toast({ title: 'Link copied', description: 'Send it to them by email or chat.' });
+      toast({ title: 'Link copied', description: 'You can also send it to them by chat.' });
     } catch {
       toast({ title: 'Copy this link', description: link });
     }
@@ -212,7 +212,7 @@ const TeamInvites: React.FC = () => {
           <div className="md:col-span-2">
             <Button type="submit" disabled={saving}>
               {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UserPlus className="mr-2 h-4 w-4" />}
-              Create invite link
+              Send invite
             </Button>
           </div>
         </form>
@@ -221,12 +221,15 @@ const TeamInvites: React.FC = () => {
       )}
 
       {lastLink && (
-        <div className="flex flex-col gap-2 rounded-lg border border-primary/30 bg-primary/5 p-4 sm:flex-row sm:items-center">
+        <div className="space-y-2 rounded-lg border border-primary/30 bg-primary/5 p-4">
+        <p className="text-sm">Invite emailed. It can take a minute to arrive; ask them to check spam. You can also copy the link:</p>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <Link2 className="h-4 w-4 shrink-0 text-primary" />
           <code className="min-w-0 flex-1 truncate text-xs">{lastLink}</code>
           <Button type="button" size="sm" variant="outline" onClick={() => copy(lastLink)}>
             <Copy className="mr-2 h-4 w-4" /> Copy link
           </Button>
+        </div>
         </div>
       )}
 

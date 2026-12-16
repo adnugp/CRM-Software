@@ -1,5 +1,5 @@
 /**
- * Tender emails: assignment, bulk-upload summary and closing reminders.
+ * Emails: tender assignment, bulk-upload summary, closing reminders and invites.
  * Design: docs/superpowers/specs/2026-12-14-tender-emails-design.md
  */
 import { initializeApp } from 'firebase-admin/app';
@@ -7,7 +7,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { logger, setGlobalOptions } from 'firebase-functions/v2';
 import { onDocumentCreated, onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
-import { assignedMail, isDocId, newAssignees, sendOnce, sendToEach, uploadSummaryMail, type TenderData } from './mail-logic.js';
+import { assignedMail, inviteMail, isDocId, newAssignees, sendOnce, sendToEach, uploadSummaryMail, type TenderData } from './mail-logic.js';
 import { SECRETS, appUrl, claim, deliverer, release, senderName } from './delivery.js';
 import { recipient } from './recipients.js';
 import { runReminders } from './reminders.js';
@@ -77,6 +77,40 @@ export const onMailRequestCreated = onDocumentCreated(
         release(db),
       );
     });
+  },
+);
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Emails the invite link to the person invited (Settings or the Employees page). */
+export const onInviteCreated = onDocumentCreated(
+  { document: 'invites/{token}', retry: true, timeoutSeconds: 60, secrets: SECRETS },
+  async (event) => {
+    const invite = event.data?.data();
+    const { token } = event.params;
+    if (!invite || invite.status !== 'pending') return;
+    const email = typeof invite.email === 'string' ? invite.email.trim() : '';
+    if (!isDocId(token) || !EMAIL.test(email)) {
+      logger.info('Invite not emailed: bad token or address', { token });
+      return;
+    }
+    const expiresAt: Date | undefined = invite.expiresAt?.toDate?.();
+    if (expiresAt && expiresAt.getTime() < Date.now()) return;
+    const from = isDocId(invite.workspaceId) ? await senderName(db, invite.workspaceId) : 'CRM';
+    const deliver = deliverer(db);
+    await sendOnce(
+      claim(db),
+      () => deliver(email, from, inviteMail({
+        id: token,
+        email,
+        name: invite.name,
+        role: invite.role,
+        workspaceName: invite.workspaceName,
+        expiresAt,
+      }, appUrl())),
+      `invite_${token}`,
+      release(db),
+    );
   },
 );
 

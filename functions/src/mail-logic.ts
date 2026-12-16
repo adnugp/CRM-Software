@@ -138,6 +138,39 @@ export function uploadSummaryMail(tenders: (TenderData & { id: string })[], pers
     rows, `${appUrl}/tenders`, 'Open Tenders');
 }
 
+export type InviteData = {
+  id: string;
+  email?: string;
+  name?: string;
+  role?: string;
+  workspaceName?: string;
+  expiresAt?: Date;
+};
+
+const ROLE_WORDS: Record<string, string> = { admin: 'an admin', manager: 'a manager', staff: 'a team member', client: 'a client' };
+
+/** The email that carries an invite link. */
+export function inviteMail(invite: InviteData, appUrl: string): Mail {
+  const company = invite.workspaceName?.trim() || 'your company';
+  const role = ROLE_WORDS[invite.role ?? ''] ?? 'a team member';
+  const link = `${appUrl}/join/${encodeURIComponent(invite.id)}`;
+  const greeting = invite.name?.trim() ? `Hello ${invite.name.trim()},` : 'Hello,';
+  const until = invite.expiresAt && !Number.isNaN(invite.expiresAt.getTime())
+    ? `The link works until ${formatClosingDate(invite.expiresAt.toISOString().slice(0, 10))}.`
+    : '';
+  const intro = `You've been invited to join ${company} on ProjectDesk as ${role}. Open the link below to set your password and sign in.`;
+  const text = [greeting, '', intro, ...(until ? ['', until] : []), '', `Accept the invite: ${link}`, '',
+    "If you weren't expecting this, you can ignore this email."].join('\n');
+  const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#111">
+<p>${escape(greeting)}</p>
+<p>${escape(intro)}</p>
+${until ? `<p>${escape(until)}</p>` : ''}
+<p><a href="${escape(link)}">Accept the invite</a></p>
+<p style="color:#555">If you weren't expecting this, you can ignore this email.</p>
+</div>`;
+  return { subject: `You're invited to ${company} on ProjectDesk`, text, html };
+}
+
 /**
  * Send once: claim the log id first (fails if already claimed), then deliver.
  * If delivery fails, the claim is released and the error propagates, so a
