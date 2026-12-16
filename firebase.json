@@ -18,16 +18,33 @@
         "source": "**",
         "headers": [
           {
-            "key": "Access-Control-Allow-Origin",
-            "value": "https://crm-gpt-2026.web.app"
+            "key": "Cache-Control",
+            "value": "no-cache"
           },
           {
-            "key": "Access-Control-Allow-Methods",
-            "value": "GET, POST, PUT, DELETE, OPTIONS"
+            "key": "X-Content-Type-Options",
+            "value": "nosniff"
           },
           {
-            "key": "Access-Control-Allow-Headers",
-            "value": "Content-Type, Authorization"
+            "key": "Referrer-Policy",
+            "value": "strict-origin-when-cross-origin"
+          },
+          {
+            "key": "X-Frame-Options",
+            "value": "DENY"
+          },
+          {
+            "key": "Permissions-Policy",
+            "value": "camera=(), microphone=(), geolocation=()"
+          }
+        ]
+      },
+      {
+        "source": "/assets/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=31536000, immutable"
           }
         ]
       }
