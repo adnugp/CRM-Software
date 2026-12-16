@@ -34,6 +34,7 @@ const Deals = lazy(() => import("./pages/Deals"));
 const DealDetail = lazy(() => import("./pages/DealDetail"));
 const AIChatbotWidget = lazy(() => import("@/components/AIChatbotWidget"));
 import { useAuth } from "@/contexts/AuthContext";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import { useEmulators } from "@/services/firebase";
 
 // Always-visible marker so it's obvious the app is using local emulator data.
@@ -91,6 +92,7 @@ const App = () => {
             <ThemeInitializer />
             <Toaster />
             <LocalDataBadge />
+            <ErrorBoundary>
             <Suspense fallback={<FullPageLoader />}>
             <Routes>
               <Route path="/" element={<Index />} />
@@ -168,6 +170,7 @@ const App = () => {
               <Route path="*" element={<NotFound />} />
             </Routes>
             </Suspense>
+            </ErrorBoundary>
             <ChatbotWrapper />
           </BrowserRouter>
         </SalesProvider>
