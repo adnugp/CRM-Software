@@ -10,7 +10,21 @@ import {
   newDivisionId,
   nextOrganizationId,
   nextProjectNumber,
+  projectNumberSeries,
 } from '../../src/lib/workspace.ts';
+
+describe('projectNumberSeries', () => {
+  it('names the shared counter and formats the reserved number', () => {
+    const bld = projectNumberSeries(['PRJ-BLD-004', 'PRJ-ENG-009'], 'BLD');
+    assert.equal(bld.counterKey, 'projects-BLD');
+    assert.equal(bld.highest, 4);
+    assert.equal(bld.format(5), 'PRJ-BLD-005');
+    const none = projectNumberSeries(['PRJ-012'], '');
+    assert.equal(none.counterKey, 'projects');
+    assert.equal(none.highest, 12);
+    assert.equal(none.format(13), 'PRJ-013');
+  });
+});
 
 describe('nextProjectNumber', () => {
   it('starts each division series at 001', () => {

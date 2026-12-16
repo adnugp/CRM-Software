@@ -33,6 +33,20 @@ export function nextProjectNumber(existing: (string | undefined)[], code?: strin
 }
 
 /**
+ * A project-number series: the shared counter it is reserved from
+ * (workspaces/{ws}/counters/{counterKey}), the highest number already used in
+ * it, and how a reserved number is written.
+ */
+export function projectNumberSeries(existing: (string | undefined)[], code?: string) {
+  const prefix = code ? `PRJ-${code}-` : 'PRJ-';
+  return {
+    counterKey: code ? `projects-${code}` : 'projects',
+    highest: highestIn(existing, prefix),
+    format: (n: number) => `${prefix}${padded(n)}`,
+  };
+}
+
+/**
  * Next client organisation id: `ORG-{initials}-NNN`, where initials are the
  * first letters of up to three words of the client's name.
  */

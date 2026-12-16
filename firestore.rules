@@ -428,6 +428,21 @@ service cloud.firestore {
           && request.resource.data.createdAt is timestamp;
       }
 
+      // ---- Project number counters --------------------------------------
+      // One counter per number series (projects, projects-{division code}),
+      // raised in a transaction so two people creating projects at the same
+      // moment never get the same number. It can only go up.
+      match /counters/{key} {
+        allow read: if inWs(ws) && isStaff();
+        allow create: if canWrite(ws) && isStaff()
+          && key.matches('projects(-[A-Z]{2,4})?')
+          && request.resource.data.keys().hasOnly(['n'])
+          && request.resource.data.n is int && request.resource.data.n > 0;
+        allow update: if canWrite(ws) && isStaff()
+          && request.resource.data.keys().hasOnly(['n'])
+          && request.resource.data.n is int && request.resource.data.n > resource.data.n;
+      }
+
       // ---- Other business data (staff only) ----------------------------
       match /{coll}/{docId} {
         allow read: if inWs(ws) && isStaff()

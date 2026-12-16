@@ -244,6 +244,35 @@ describe('upload email requests', () => {
   });
 });
 
+describe('project number counters', () => {
+  const counter = (who, key = 'projects') => ws(who, 'wsA').collection('counters').doc(key);
+
+  it('staff can create and raise a project number counter', async () => {
+    await assertSucceeds(counter('employee').set({ n: 3 }));
+    await assertSucceeds(counter('manager').set({ n: 4 }));
+    await assertSucceeds(counter('admin', 'projects-ENG').set({ n: 1 }));
+    await assertSucceeds(counter('employee').get());
+  });
+
+  it('a counter can only go up and holds only a number', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().collection('workspaces').doc('wsA').collection('counters').doc('projects').set({ n: 5 });
+    });
+    await assertFails(counter('admin').set({ n: 5 }));
+    await assertFails(counter('admin').set({ n: 2 }));
+    await assertFails(counter('admin').set({ n: 6, extra: true }));
+    await assertFails(counter('admin').set({ n: 'seven' }));
+    await assertFails(counter('admin').delete());
+    await assertFails(counter('admin', 'anything-else').set({ n: 1 }));
+  });
+
+  it('clients and other companies cannot touch counters', async () => {
+    await assertFails(counter('clientA').get());
+    await assertFails(counter('clientA').set({ n: 9 }));
+    await assertFails(ws('adminB', 'wsA').collection('counters').doc('projects').set({ n: 9 }));
+  });
+});
+
 describe('staff inside a workspace', () => {
   it('employees can read and write business data', async () => {
     await assertSucceeds(ws('employee', 'wsA').collection('projects').get());

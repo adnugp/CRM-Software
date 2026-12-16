@@ -170,6 +170,23 @@ export const getProjectsForClient = async (wsId: string, uid: string, organizati
 };
 
 export const addProject = async (wsId: string, project: Omit<Project, 'id'>): Promise<string> => addDocument<Project>(wsId, 'projects', project);
+
+/**
+ * Reserve the next number from a workspace counter in one transaction, so two
+ * people creating records at the same moment never get the same number.
+ * `floor` is the highest number already in use (older records predate the
+ * counter); the counter never goes below it.
+ */
+export const reserveNumber = async (wsId: string, counterKey: string, floor: number): Promise<number> => {
+  const ref = doc(db, 'workspaces', wsId, 'counters', counterKey);
+  return runTransaction(db, async (tx) => {
+    const snapshot = await tx.get(ref);
+    const current = snapshot.exists() ? Number(snapshot.data().n) || 0 : 0;
+    const n = Math.max(current, floor) + 1;
+    tx.set(ref, { n });
+    return n;
+  });
+};
 export const updateProject = async (wsId: string, id: string, project: Partial<Project>): Promise<void> => updateDocument<Project>(wsId, 'projects', id, project);
 
 // What a project costs us is kept in its own record, projects/{id}/private/costs,

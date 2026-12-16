@@ -9,7 +9,8 @@ import {
   addPayment, updatePayment, deletePayment,
   addSubscription, updateSubscription, deleteSubscription,
   addPartner, updatePartner, deletePartner,
-  addFile, updateFile, deleteFile, setEmployee
+  addFile, updateFile, deleteFile, setEmployee,
+  reserveNumber,
 } from '@/services/firestore';
 import type { ListChange } from '@/lib/project-lists';
 import { employeeMerges, employeeSync, newEmployeeRecord, reassignTasks, swapId, tenderReassignment } from '@/lib/team';
@@ -17,7 +18,7 @@ import { ProjectNotCreatedError } from '@/lib/tender-register';
 import { Project, ProjectCost, ProjectTask, Tender, Employee, Registration, Payment, Subscription, Partner, FileRecord } from '@/types';
 import { useAuth } from '@/contexts/AuthContext';
 import { useWorkspace } from '@/contexts/WorkspaceContext';
-import { nextProjectNumber } from '@/lib/workspace';
+import { projectNumberSeries } from '@/lib/workspace';
 import { canSeeProjectCosts } from '@/lib/project-visibility';
 import { useWriteGuard } from '@/hooks/use-write-guard';
 
@@ -288,8 +289,12 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   // Human-readable project number: PRJ-{division code}-NNN, or PRJ-NNN when
   // the project has no division (see src/lib/workspace.ts).
-  const generateProjectId = (divisionId?: string) =>
-    nextProjectNumber(projects.map(p => p.projectId), divisionById(divisionId)?.code);
+  // The number is reserved from a shared counter, so two people creating
+  // projects at the same moment never get the same one.
+  const generateProjectId = async (divisionId?: string) => {
+    const series = projectNumberSeries(projects.map(p => p.projectId), divisionById(divisionId)?.code);
+    return series.format(await reserveNumber(workspaceId, series.counterKey, series.highest));
+  };
 
   // Read-only companies (trial ended / suspended) get a clear message.
   const guard = useWriteGuard();
@@ -297,7 +302,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   // CRUD functions
   const handleAddProject = async (project: Omit<Project, 'id'>) => {
     // Auto-generate projectId if not already set
-    const projectId = project.projectId || generateProjectId(project.divisionId);
+    const projectId = project.projectId || await generateProjectId(project.divisionId);
     // Sanitize clientId: treat 'none' as empty
     const clientId = normalizeOptionalId(project.clientId);
     const projectWithIds = { ...project, projectId, clientId };
