@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { safeFileUrl } from '@/lib/safe-url';
 import { Upload, FileDown, X, File, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/hooks/use-toast';
@@ -123,7 +124,8 @@ const MultiDocumentUpload: React.FC<MultiDocumentUploadProps> = ({
   };
 
   const handleDownload = (doc: DocumentFile) => {
-    window.open(doc.data, '_blank');
+    const url = safeFileUrl(doc.data);
+    if (url) window.open(url, '_blank', 'noopener');
   };
 
   // Reports a change instead of a whole new list, so the caller can apply it

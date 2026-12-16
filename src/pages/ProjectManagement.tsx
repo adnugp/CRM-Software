@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { safeFileUrl } from '@/lib/safe-url';
 import DeleteConfirmDialog from '@/components/ui/DeleteConfirmDialog';
 import { showDate } from '@/lib/dates';
 import { useParams, Navigate } from 'react-router-dom';
@@ -377,16 +378,17 @@ const ProjectManagement: React.FC = () => {
 
     const handleTaskAttachmentDownload = (task: ProjectTask) => {
         const fileData = task.fileAttachment;
-        if (fileData?.data) {
+        const url = safeFileUrl(fileData?.data);
+        if (fileData && url) {
             try {
                 const link = document.createElement('a');
-                link.href = fileData.data;
+                link.href = url;
                 link.download = fileData.name || 'attachment';
                 document.body.appendChild(link);
                 link.click();
                 document.body.removeChild(link);
             } catch {
-                window.open(fileData.data, '_blank');
+                window.open(url, '_blank', 'noopener');
             }
         }
     };
@@ -828,9 +830,9 @@ const ProjectManagement: React.FC = () => {
                                             </div>
                                             <p className="font-bold text-sm truncate">{file.name}</p>
                                         </div>
-                                        {file.data ? (
+                                        {safeFileUrl(file.data) ? (
                                             <Button variant="outline" size="sm" asChild>
-                                                <a href={file.data} target="_blank" rel="noopener noreferrer" download={file.name}>
+                                                <a href={safeFileUrl(file.data) ?? undefined} target="_blank" rel="noopener noreferrer" download={file.name}>
                                                     Download
                                                 </a>
                                             </Button>

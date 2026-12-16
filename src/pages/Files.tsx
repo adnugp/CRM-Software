@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { safeFileUrl } from '@/lib/safe-url';
 import LoadError from '@/components/ui/LoadError';
 import MainLayout from '@/components/layout/MainLayout';
 import PageHeader from '@/components/ui/PageHeader';
@@ -99,9 +100,10 @@ const Files: React.FC = () => {
 
   const handleDownload = (file: FileRecord, doc?: DocumentFile) => {
     const target = doc || file.documents?.[0] || file.document;
-    if (!target) return;
+    const url = safeFileUrl(target?.data);
+    if (!target || !url) return;
     const link = document.createElement('a');
-    link.href = target.data;
+    link.href = url;
     link.download = target.name;
     document.body.appendChild(link);
     link.click();
@@ -111,8 +113,10 @@ const Files: React.FC = () => {
   const handleDownloadAll = (file: FileRecord) => {
     const docs = file.documents?.length ? file.documents : file.document ? [file.document] : [];
     docs.forEach((doc) => {
+      const url = safeFileUrl(doc.data);
+      if (!url) return;
       const link = document.createElement('a');
-      link.href = doc.data;
+      link.href = url;
       link.download = doc.name;
       document.body.appendChild(link);
       link.click();
