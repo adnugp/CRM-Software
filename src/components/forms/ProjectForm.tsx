@@ -27,6 +27,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog';
+import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Project } from '@/types';
 import { useWorkspace } from '@/contexts/WorkspaceContext';
@@ -44,6 +45,7 @@ const projectSchema = z.object({
   assignedTo: z.string().min(1, 'Assignee is required'),
   deadline: z.string().min(1, 'Deadline is required'),
   budget: z.coerce.number().min(0, 'Budget must be a positive number').optional(),
+  description: z.string().max(2000, 'Description must be less than 2000 characters').optional(),
 });
 
 export type ProjectFormData = z.infer<typeof projectSchema>;
@@ -94,6 +96,7 @@ const ProjectForm: React.FC<ProjectFormProps> = ({
       assignedTo: project?.assignedTo || '',
       deadline: project?.deadline || '',
       budget: project?.budget || 0,
+      description: project?.description || '',
     },
   });
 
@@ -108,6 +111,7 @@ const ProjectForm: React.FC<ProjectFormProps> = ({
         assignedTo: project.assignedTo,
         deadline: project.deadline,
         budget: project.budget || 0,
+        description: project.description || '',
       });
     } else {
       form.reset({
@@ -119,6 +123,7 @@ const ProjectForm: React.FC<ProjectFormProps> = ({
         assignedTo: '',
         deadline: '',
         budget: 0,
+        description: '',
         ...prefill,
       });
     }
@@ -167,6 +172,20 @@ const ProjectForm: React.FC<ProjectFormProps> = ({
                       <FormLabel>Project Name</FormLabel>
                       <FormControl>
                         <Input placeholder="Enter project name" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="description"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Description (optional)</FormLabel>
+                      <FormControl>
+                        <Textarea rows={3} placeholder="What this project covers" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
