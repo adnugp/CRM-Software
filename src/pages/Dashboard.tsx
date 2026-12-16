@@ -12,6 +12,10 @@ import { useData } from '@/contexts/DataContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { Badge } from '@/components/ui/badge';
 import { canViewProject } from '@/lib/project-visibility';
+import { closingUrgency, URGENCY_LABELS } from '@/lib/tender-list';
+import { daysUntil, todayIso } from '@/lib/tender-register';
+import { showDate } from '@/lib/dates';
+import { Link } from 'react-router-dom';
 
 const LoadingSkeleton = () => (
   <div className="h-28 rounded-xl border bg-card p-6 shadow-card animate-pulse">
@@ -55,6 +59,14 @@ const Dashboard: React.FC = () => {
   const showGeneral = true;
 
   const recentProjects = displayProjects.slice(0, 5);
+  // Running tenders closing in the next 7 days, soonest first.
+  const today = todayIso();
+  const closingSoon = tenders
+    .filter(t => t.status === 'running' && t.deadline)
+    .map(t => ({ tender: t, days: daysUntil(t.deadline, today) }))
+    .filter((x): x is { tender: typeof x.tender; days: number } => x.days !== null && x.days >= 0 && x.days <= 7)
+    .sort((a, b) => a.days - b.days)
+    .slice(0, 5);
   const isLoading = loading.projects;
 
   return (
@@ -177,7 +189,7 @@ const Dashboard: React.FC = () => {
 
           <div className="rounded-xl border bg-card p-6 shadow-card animate-slide-up">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold text-foreground">{isClient ? "Recently Achieved Milestones" : "Recent Activity"}</h2>
+              <h2 className="text-lg font-semibold text-foreground">{isClient ? "Recently Achieved Milestones" : "Tenders Closing This Week"}</h2>
               {isClient && <CheckCircle2 className="h-5 w-5 text-success" />}
             </div>
             <div className="space-y-4">
@@ -198,17 +210,23 @@ const Dashboard: React.FC = () => {
                   </div>
                 )
               ) : (
-                recentProjects.length > 0 ? recentProjects.map((project) => (
-                  <div key={project.id} className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium text-foreground truncate">{project.name}</p>
-                      <p className="text-sm text-muted-foreground">{project.company}</p>
-                    </div>
-                    <StatusBadge status={project.status} variant="project" />
-                  </div>
-                )) : (
+                closingSoon.length > 0 ? closingSoon.map(({ tender, days }) => {
+                  const urgency = closingUrgency(tender.deadline, today);
+                  return (
+                    <Link key={tender.id} to={`/tenders?tender=${tender.id}`} className="flex items-center justify-between gap-3 p-3 rounded-lg bg-muted/50 hover:bg-muted transition-colors">
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium text-foreground truncate">{tender.name}</p>
+                        <p className="text-sm text-muted-foreground truncate">{tender.company}</p>
+                      </div>
+                      <div className={`text-right text-sm shrink-0 ${urgency === 'soon' ? 'text-destructive' : 'text-warning'}`} title={urgency ? URGENCY_LABELS[urgency] : undefined}>
+                        <p className="font-medium">{showDate(tender.deadline)}</p>
+                        <p className="text-xs">{days === 0 ? 'closes today' : `in ${days} day${days === 1 ? '' : 's'}`}</p>
+                      </div>
+                    </Link>
+                  );
+                }) : (
                   <div className="text-center py-8 text-muted-foreground italic">
-                    No activity yet. Start by creating a project.
+                    No running tenders close in the next 7 days.
                   </div>
                 )
               )}
