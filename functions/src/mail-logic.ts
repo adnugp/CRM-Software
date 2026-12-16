@@ -148,14 +148,15 @@ export type InviteData = {
 };
 
 /**
- * A person or company name safe to put in an email that goes to a stranger:
- * anything that looks like a web address is removed and it is kept short, so
- * an invite can't be used to send someone a link through our mailbox.
+ * A person or company name safe to put in an email that goes to a stranger.
+ * An allowlist, not a link filter: after Unicode normalisation only letters,
+ * digits, spaces and ' & - ( ) are kept, so no dot, slash or colon survives
+ * and no web address can be spelled out. Kept to 60 characters.
  */
 export function safeName(value: string | undefined): string {
   return String(value ?? '')
-    .replace(/\b(?:https?:\/\/|www\.)\S*/gi, ' ')
-    .replace(/\S+\.[a-z]{2,}(?:\/\S*)?/gi, ' ')
+    .normalize('NFKC')
+    .replace(/[^\p{L}\p{M}\p{N} '&()-]+/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 60)

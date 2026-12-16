@@ -19,11 +19,11 @@ describe('inviteMail', () => {
     assert.match(mail.html, /href="https:\/\/crm\.example\/join\/tok123"/);
   });
 
-  it('calls clients clients and escapes names in the html', () => {
+  it('calls clients clients and keeps markup out of names', () => {
     const mail = inviteMail({ ...invite, role: 'client', name: '<b>Ann</b>' }, 'https://crm.example');
     assert.match(mail.text, /as a client/);
     assert.ok(!mail.html.includes('<b>Ann</b>'));
-    assert.match(mail.html, /&lt;b&gt;Ann&lt;\/b&gt;/);
+    assert.match(mail.html, /Hello b Ann b,/);
   });
 
   it('copes with a missing name or expiry', () => {
@@ -34,12 +34,14 @@ describe('inviteMail', () => {
 });
 
 describe('safeName', () => {
-  it('drops links and trims long names', async () => {
+  it('keeps ordinary names and drops anything a link could be made of', async () => {
     const { safeName } = await import('../../functions/src/mail-logic.ts');
     assert.equal(safeName('Sara Ali'), 'Sara Ali');
-    assert.equal(safeName('Win a prize at https://evil.test now'), 'Win a prize at now');
-    assert.equal(safeName('see www.evil.test'), 'see');
-    assert.equal(safeName('evil.com/login'), '');
+    assert.equal(safeName("Grow Plus (O'Neil & Sons)"), "Grow Plus (O'Neil & Sons)");
+    assert.equal(safeName('محمد علي'), 'محمد علي');
+    for (const bad of ['https://evil.test', 'www.evil.test/login', 'evil . com', 'evil\uFF0Ecom', 'evil[.]com', 'mail@evil.com', 'evil\u3002com']) {
+      assert.ok(!/[.:/@\uFF0E\u3002\[\]]/.test(safeName(bad)), bad + ' -> ' + safeName(bad));
+    }
     assert.equal(safeName('x'.repeat(200)).length, 60);
     assert.equal(safeName(undefined), '');
   });
