@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Bell,
   X,
@@ -21,6 +22,8 @@ import { useData } from "@/contexts/DataContext";
 import { cn } from "@/lib/utils";
 import { paymentAlert } from "@/lib/payment-alerts";
 import { formatMoney } from "@/lib/money";
+import { useAuth } from "@/contexts/AuthContext";
+import { alertKey, alertLink, loadDismissed, saveDismissed } from "@/lib/dismissed-alerts";
 
 type NotificationType = "overdue" | "expiring" | "deadline" | "billing";
 
@@ -37,7 +40,15 @@ interface Notification {
 
 const NotificationCenter: React.FC = () => {
   const [open, setOpen] = useState(false);
-  const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set());
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const userId = user?.id ?? "";
+  const browserStore = typeof window === "undefined" ? null : window.localStorage;
+  // Dismissed alerts are remembered per person, so they stay gone across pages.
+  const [dismissedIds, setDismissedIds] = useState<Set<string>>(() => loadDismissed(browserStore, userId));
+  useEffect(() => {
+    setDismissedIds(loadDismissed(browserStore, userId));
+  }, [browserStore, userId]);
   const { projects, tenders, payments, subscriptions, registrations } = useData();
 
   const notifications = useMemo(() => {
@@ -54,7 +65,6 @@ const NotificationCenter: React.FC = () => {
     // --- Payments ---
     payments.forEach(payment => {
       const id = `payment-${payment.id}`;
-      if (dismissedIds.has(id)) return;
 
       // Paid payments never raise an alert, however old their due date.
       const alert = paymentAlert(payment, today);
@@ -88,8 +98,8 @@ const NotificationCenter: React.FC = () => {
     // --- Subscriptions ---
     subscriptions.forEach(subscription => {
       const id = `subscription-${subscription.id}`;
-      if (dismissedIds.has(id)) return;
-      if (!subscription.nextBillingDate) return;
+      // Cancelled or expired subscriptions are not billed.
+      if (subscription.status !== "active" || !subscription.nextBillingDate) return;
 
       const daysDiff = getDaysDifference(subscription.nextBillingDate);
 
@@ -110,7 +120,6 @@ const NotificationCenter: React.FC = () => {
     // --- Registrations ---
     registrations.forEach(registration => {
       const id = `registration-${registration.id}`;
-      if (dismissedIds.has(id)) return;
 
       const daysDiff = getDaysDifference(registration.expiryDate);
 
@@ -177,7 +186,6 @@ const NotificationCenter: React.FC = () => {
     // --- Projects ---
     projects.forEach(project => {
       const id = `project-${project.id}`;
-      if (dismissedIds.has(id)) return;
 
       const daysDiff = getDaysDifference(project.deadline);
 
@@ -211,7 +219,7 @@ const NotificationCenter: React.FC = () => {
 
     // --- Sort by urgency first, then timestamp ---
     const urgencyOrder = { high: 0, medium: 1, low: 2 };
-    return notifs.sort((a, b) => {
+    return notifs.filter(n => !dismissedIds.has(alertKey(n.id, n.timestamp))).sort((a, b) => {
       if (urgencyOrder[a.urgency] !== urgencyOrder[b.urgency]) {
         return urgencyOrder[a.urgency] - urgencyOrder[b.urgency];
       }
@@ -219,12 +227,26 @@ const NotificationCenter: React.FC = () => {
     });
   }, [dismissedIds, payments, subscriptions, tenders, projects, registrations]);
 
-  const dismissNotification = (id: string) => {
-    setDismissedIds(prev => new Set([...prev, id]));
+  const remember = (keys: string[]) => {
+    setDismissedIds(prev => {
+      const next = new Set([...prev, ...keys]);
+      saveDismissed(browserStore, userId, next);
+      return next;
+    });
+  };
+
+  const dismissNotification = (notification: Notification) => {
+    remember([alertKey(notification.id, notification.timestamp)]);
   };
 
   const dismissAll = () => {
-    setDismissedIds(new Set(notifications.map(n => n.id)));
+    remember(notifications.map(n => alertKey(n.id, n.timestamp)));
+  };
+
+  // Each alert opens the page it is about.
+  const openNotification = (notification: Notification) => {
+    setOpen(false);
+    navigate(alertLink(notification.category, notification.id.slice(notification.category.length + 1)));
   };
 
   const getIcon = (category: Notification["category"]) => {
@@ -328,8 +350,17 @@ const NotificationCenter: React.FC = () => {
                       className="overflow-hidden"
                     >
                       <div
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => openNotification(notification)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            openNotification(notification);
+                          }
+                        }}
                         className={cn(
-                          "p-4 hover:bg-muted/50 transition-colors",
+                          "p-4 hover:bg-muted/50 transition-colors cursor-pointer",
                           notification.urgency === "high" && "bg-destructive/5"
                         )}
                       >
@@ -357,7 +388,12 @@ const NotificationCenter: React.FC = () => {
                             variant="ghost"
                             size="icon"
                             className="h-6 w-6"
-                            onClick={() => dismissNotification(notification.id)}
+                            aria-label="Dismiss alert"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              dismissNotification(notification);
+                            }}
+                            onKeyDown={(e) => e.stopPropagation()}
                           >
                             <X className="h-3 w-3" />
                           </Button>
