@@ -10,8 +10,11 @@ interface DivisionFieldProps<T extends FieldValues> {
 
 /**
  * "Division" select for record forms. Renders nothing when the company has no
- * divisions, so single-business customers never see the concept.
+ * divisions, so single-business customers never see the concept. "No division"
+ * saves an empty division, for records that belong to the company as a whole.
  */
+const NO_DIVISION = '__none';
+
 export function DivisionField<T extends FieldValues>({ control, name }: DivisionFieldProps<T>) {
   const { divisions } = useWorkspace();
   if (divisions.length === 0) return null;
@@ -23,13 +26,17 @@ export function DivisionField<T extends FieldValues>({ control, name }: Division
       render={({ field }) => (
         <FormItem>
           <FormLabel>Division</FormLabel>
-          <Select onValueChange={field.onChange} value={field.value || undefined}>
+          <Select
+            onValueChange={value => field.onChange(value === NO_DIVISION ? '' : value)}
+            value={field.value || NO_DIVISION}
+          >
             <FormControl>
               <SelectTrigger>
                 <SelectValue placeholder="Select division" />
               </SelectTrigger>
             </FormControl>
             <SelectContent>
+              <SelectItem value={NO_DIVISION}>No division</SelectItem>
               {divisions.map(division => (
                 <SelectItem key={division.id} value={division.id}>
                   {division.name} ({division.code})
