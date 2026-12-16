@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import DeleteConfirmDialog from '@/components/ui/DeleteConfirmDialog';
 import { showDate } from '@/lib/dates';
 import { useParams, Navigate } from 'react-router-dom';
 import { jsPDF } from 'jspdf';
@@ -95,6 +96,9 @@ const ProjectManagement: React.FC = () => {
     const { workspace, workspaceId, divisionById } = useWorkspace();
     const [activeTab, setActiveTab] = useState('overview');
     const [taskFormOpen, setTaskFormOpen] = useState(false);
+    const [editingTask, setEditingTask] = useState<ProjectTask | null>(null);
+    // A task or expense waiting for the person to confirm its deletion.
+    const [pendingDelete, setPendingDelete] = useState<{ kind: 'task' | 'cost'; id: string; name: string } | null>(null);
     const [costFormOpen, setCostFormOpen] = useState(false);
     const [showAssigneeCount, setShowAssigneeCount] = useState(false);
     const [editingCost, setEditingCost] = useState<ProjectCost | null>(null);
@@ -259,12 +263,26 @@ const ProjectManagement: React.FC = () => {
     };
 
     const handleEditTask = (task: ProjectTask) => {
-        // Open task form pre-filled with task data
-        // For now use a callback approach
-        toast({
-            title: "Edit Task",
-            description: `Editing "${task.name}"`
-        });
+        setEditingTask(task);
+        setTaskFormOpen(true);
+    };
+
+    const handleSaveEditedTask = async (data: TaskFormData) => {
+        if (!editingTask) return;
+        const assignee = employees.find(e => e.id === data.assignedTo) || allUsers.find(u => u.id === data.assignedTo);
+        await changeRecordList<ProjectTask>('projects', project.id, 'tasks', list => updateItem(list, editingTask.id, {
+            ...(data as Partial<ProjectTask>),
+            assignedToName: assignee?.name || editingTask.assignedToName || 'Unknown',
+        }));
+        setEditingTask(null);
+        toast({ title: "Task Updated", description: `"${data.name}" has been saved.` });
+    };
+
+    const confirmPendingDelete = async () => {
+        if (!pendingDelete) return;
+        if (pendingDelete.kind === 'task') await handleDeleteTask(pendingDelete.id);
+        else await handleDeleteCost(pendingDelete.id);
+        setPendingDelete(null);
     };
 
     const handleUpdateTaskStatus = async (taskId: string, newStatus: string) => {
@@ -947,6 +965,9 @@ const ProjectManagement: React.FC = () => {
                                                     <DropdownMenuContent align="end">
                                                         <DropdownMenuLabel>Actions</DropdownMenuLabel>
                                                         <DropdownMenuSeparator />
+                                                        <DropdownMenuItem onClick={() => handleEditTask(task)}>
+                                                            Edit Task
+                                                        </DropdownMenuItem>
                                                         <DropdownMenuItem onClick={() => handleUpdateTaskStatus(task.id, 'pending')}>
                                                             Set as Pending
                                                         </DropdownMenuItem>
@@ -959,7 +980,7 @@ const ProjectManagement: React.FC = () => {
                                                         <DropdownMenuSeparator />
                                                         <DropdownMenuItem
                                                             className="text-destructive focus:text-destructive"
-                                                            onClick={() => handleDeleteTask(task.id)}
+                                                            onClick={() => setPendingDelete({ kind: 'task', id: task.id, name: task.name })}
                                                         >
                                                             Delete Task
                                                         </DropdownMenuItem>
@@ -1112,7 +1133,7 @@ const ProjectManagement: React.FC = () => {
                                                             <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleEditCost(cost)}>
                                                                 <Pencil className="h-3.5 w-3.5" />
                                                             </Button>
-                                                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleDeleteCost(cost.id)}>
+                                                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => setPendingDelete({ kind: 'cost', id: cost.id, name: cost.description || 'this expense' })}>
                                                                 <Trash2 className="h-3.5 w-3.5" />
                                                             </Button>
                                                         </div>
@@ -1351,8 +1372,20 @@ const ProjectManagement: React.FC = () => {
 
             <ProjectTaskForm
                 open={taskFormOpen}
-                onOpenChange={setTaskFormOpen}
-                onSubmit={handleAddTask}
+                onOpenChange={(open) => {
+                    setTaskFormOpen(open);
+                    if (!open) setEditingTask(null);
+                }}
+                task={editingTask}
+                onSubmit={editingTask ? handleSaveEditedTask : handleAddTask}
+            />
+
+            <DeleteConfirmDialog
+                open={!!pendingDelete}
+                onOpenChange={(open) => { if (!open) setPendingDelete(null); }}
+                title={pendingDelete?.kind === 'task' ? 'Delete task?' : 'Delete expense?'}
+                description={`"${pendingDelete?.name ?? ''}" will be removed from this project. This cannot be undone.`}
+                onConfirm={confirmPendingDelete}
             />
 
             <ProjectCostForm
