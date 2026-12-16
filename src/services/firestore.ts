@@ -182,7 +182,8 @@ export const reserveNumber = async (wsId: string, counterKey: string, floor: num
   return runTransaction(db, async (tx) => {
     const snapshot = await tx.get(ref);
     const current = snapshot.exists() ? Number(snapshot.data().n) || 0 : 0;
-    const n = Math.max(current, floor) + 1;
+    // The rules let a counter rise by at most 1000 at a time.
+    const n = snapshot.exists() ? Math.min(Math.max(current, floor) + 1, current + 1000) : floor + 1;
     tx.set(ref, { n });
     return n;
   });

@@ -262,6 +262,9 @@ describe('project number counters', () => {
     await assertFails(counter('admin').set({ n: 2 }));
     await assertFails(counter('admin').set({ n: 6, extra: true }));
     await assertFails(counter('admin').set({ n: 'seven' }));
+    await assertFails(counter('admin').set({ n: 5 + 1001 }));
+    await assertSucceeds(counter('admin').set({ n: 5 + 1000 }));
+    await assertFails(counter('admin', 'projects-ENG').set({ n: 1000000 }));
     await assertFails(counter('admin').delete());
     await assertFails(counter('admin', 'anything-else').set({ n: 1 }));
   });
