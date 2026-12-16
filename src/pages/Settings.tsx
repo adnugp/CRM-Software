@@ -3,7 +3,6 @@ import { User, Users, Bell, Shield, Palette, Info, Sun, Moon, Monitor, Trash2, M
 import MainLayout from '@/components/layout/MainLayout';
 import PageHeader from '@/components/ui/PageHeader';
 import { useAuth } from '@/contexts/AuthContext';
-import EmailAlertSettings from '@/components/notifications/EmailAlertSettings';
 import CompanySettings from '@/components/settings/CompanySettings';
 import TeamInvites from '@/components/settings/TeamInvites';
 import { useWorkspace } from '@/contexts/WorkspaceContext';
@@ -601,24 +600,11 @@ const Settings: React.FC = () => {
                                             Email Alerts System
                                         </p>
                                         <p className="text-sm text-muted-foreground pr-4">
-                                            Stay updated on overdue payments, tender deadlines, and registration expiries.
+                                            The CRM emails the people assigned to a tender when it is given to them, and again 7, 3 and 1 days before it closes (at 8 am UAE time) while it is still running. Make sure everyone has an email on the Employees page.
                                         </p>
                                     </div>
-                                    <EmailAlertSettings />
                                 </div>
 
-                                <Separator />
-
-                                <div className="space-y-4 pt-2">
-                                    <h4 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">In-App Notifications</h4>
-                                    <div className="flex items-center justify-between">
-                                        <div className="space-y-0.5">
-                                            <Label className="text-base">System Announcements</Label>
-                                            <p className="text-sm text-muted-foreground">Receive updates about new features and maintenance.</p>
-                                        </div>
-                                        <Button variant="ghost" size="sm" className="text-primary">Configure</Button>
-                                    </div>
-                                </div>
                             </CardContent>
                         </Card>
                     </div>
@@ -644,10 +630,6 @@ const Settings: React.FC = () => {
                                         </SelectContent>
                                     </Select>
                                 </div>
-                                <div className="flex items-center justify-between">
-                                    <p className="text-xs text-muted-foreground">Compact View</p>
-                                    <span className="text-[10px] font-bold text-muted-foreground/50 uppercase tracking-widest"> </span>
-                                </div>
                             </CardContent>
                         </Card>
 
@@ -661,13 +643,6 @@ const Settings: React.FC = () => {
                             </CardHeader>
                             <CardContent className="pt-6 space-y-4">
                                 <div className="space-y-4">
-                                    <Alert variant="default" className="bg-primary/5 border-primary/20">
-                                        <Info className="h-4 w-4" />
-                                        <AlertTitle className="text-xs uppercase font-bold text-primary">Security Tip</AlertTitle>
-                                        <AlertDescription className="text-xs">
-                                            Enable Two-Factor Authentication for enhanced security.
-                                        </AlertDescription>
-                                    </Alert>
 
                                     <Dialog>
                                         <DialogTrigger asChild>
@@ -726,24 +701,8 @@ const Settings: React.FC = () => {
                                         </DialogContent>
                                     </Dialog>
 
-                                    <Button variant="outline" className="w-full justify-start text-sm" onClick={() => {
-                                      toast({
-                                        title: 'Coming Soon',
-                                        description: 'Managing active sessions requires the Firebase Admin SDK. Contact your system administrator.',
-                                      });
-                                    }}>
-                                        Manage Active Sessions
-                                    </Button>
                                 </div>
 
-                                <Separator className="my-6" />
-
-                                <div className="space-y-2">
-                                    <h4 className="text-xs font-semibold text-destructive uppercase">Danger Zone</h4>
-                                    <Button variant="ghost" className="w-full justify-start text-destructive hover:bg-destructive/10 text-sm">
-                                        Request Account Deletion
-                                    </Button>
-                                </div>
                             </CardContent>
                         </Card>
                     </div>
