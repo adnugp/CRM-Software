@@ -346,8 +346,8 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
     // Auto-create Project if Tender is Awarded on creation
     if (tender.status === 'awarded') {
-      const projectExists = projects.some(p => 
-        sameText(p.name, tender.name) && sameText(p.company, tender.company)
+      const projectExists = projects.some(p =>
+        p.tenderId === id || (sameText(p.name, tender.name) && sameText(p.company, tender.company))
       );
 
       if (!projectExists) {
@@ -371,11 +371,13 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           clientName: tender.clientName || '',
           organizationId: organizationIdFor(tender.clientId),
           description: `Automatically created from Awarded Tender (Direct Add): ${tender.name}`,
+          tenderId: id,
           createdAt: new Date()
         };
 
         try {
-          await handleAddProject(newProject);
+          const projectRecordId = await handleAddProject(newProject);
+          await updateTender(workspaceId, id, { projectRecordId });
         } catch (err) {
           console.error('Project from awarded tender failed:', err);
           throw new ProjectNotCreatedError(tender.name, id);
@@ -398,9 +400,11 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     await updateTender(workspaceId, id, tender);
 
     // Auto-create Project if Tender is Awarded
-    if (tender.status === 'awarded') {
-      const projectExists = projects.some(p => 
-        sameText(p.name, updatedTenderData.name) && sameText(p.company, updatedTenderData.company)
+    // Once a tender has made its project it never makes another, even if
+    // that project is later renamed or deleted.
+    if (tender.status === 'awarded' && !updatedTenderData.projectRecordId) {
+      const projectExists = projects.some(p =>
+        p.tenderId === id || (sameText(p.name, updatedTenderData.name) && sameText(p.company, updatedTenderData.company))
       );
 
       if (!projectExists) {
@@ -424,10 +428,12 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           clientName: updatedTenderData.clientName || '',
           organizationId: organizationIdFor(updatedTenderData.clientId),
           description: `Automatically created from Awarded Tender: ${updatedTenderData.name}`,
+          tenderId: id,
           createdAt: new Date()
         };
 
-        await handleAddProject(newProject);
+        const projectRecordId = await handleAddProject(newProject);
+        await updateTender(workspaceId, id, { projectRecordId });
       }
     }
   };

@@ -112,6 +112,8 @@ export interface ProjectCost {
 export interface Project {
   id: string;
   projectId?: string;
+  /** The awarded tender this project was made from, if any. */
+  tenderId?: string;
   clientId?: string;
   clientName?: string;
   name: string;
@@ -145,6 +147,8 @@ export interface Project {
 
 export interface Tender {
   id: string;
+  /** The project made when this tender was awarded (it is never made twice). */
+  projectRecordId?: string;
   clientId?: string;
   clientName?: string;
   name: string;
