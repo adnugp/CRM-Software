@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { showDate } from '@/lib/dates';
 import LoadError from '@/components/ui/LoadError';
 import { Calendar, User, Building, Pencil, Trash2, Upload, Eye, Files } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -323,7 +324,7 @@ const Projects: React.FC = () => {
                   <TableCell className="hidden md:table-cell">
                     <div className="flex items-center gap-2">
                       <Calendar className="h-4 w-4 text-muted-foreground" />
-                      {project.deadline ? new Date(project.deadline).toLocaleDateString() : '—'}
+                      {showDate(project.deadline)}
                     </div>
                   </TableCell>
                   <TableCell className="hidden sm:table-cell">

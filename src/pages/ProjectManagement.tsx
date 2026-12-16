@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { showDate } from '@/lib/dates';
 import { useParams, Navigate } from 'react-router-dom';
 import { jsPDF } from 'jspdf';
 import {
@@ -603,7 +604,7 @@ const ProjectManagement: React.FC = () => {
                             <CardContent>
                                 <div className="text-2xl font-bold">{formatMoney(totalCosts)}</div>
                                 <p className="text-xs text-muted-foreground mt-1">
-                                    {((totalCosts / budget) * 100).toFixed(1)}% of budget used
+                                    {budget > 0 ? `${((totalCosts / budget) * 100).toFixed(1)}% of budget used` : 'No budget set'}
                                 </p>
                             </CardContent>
                         </Card>
@@ -678,7 +679,7 @@ const ProjectManagement: React.FC = () => {
                                         <p className="text-sm font-medium text-muted-foreground">Deadline</p>
                                         <div className="flex items-center gap-2">
                                             <Calendar className="h-4 w-4 text-primary" />
-                                            <span>{project.deadline ? new Date(project.deadline).toLocaleDateString() : '—'}</span>
+                                            <span>{showDate(project.deadline)}</span>
                                         </div>
                                     </div>
                                     <div className="space-y-1">
@@ -738,7 +739,7 @@ const ProjectManagement: React.FC = () => {
                                                     <div key={cost.id} className="flex items-center justify-between">
                                                         <div className="space-y-1">
                                                             <p className="text-sm font-medium">{cost.description}</p>
-                                                            <p className="text-xs text-muted-foreground">{new Date(cost.date).toLocaleDateString()}</p>
+                                                            <p className="text-xs text-muted-foreground">{showDate(cost.date)}</p>
                                                         </div>
                                                         <p className={`font-semibold text-sm ${isCredit ? 'text-success' : ''}`}>
                                                             {isCredit ? '+' : '-'}{formatMoney(cost.amount)}
@@ -927,7 +928,7 @@ const ProjectManagement: React.FC = () => {
                                                     {getDisplayName(task.assignedTo, task.assignedToName)}
                                                 </div>
                                             </TableCell>
-                                            <TableCell>{new Date(task.dueDate).toLocaleDateString()}</TableCell>
+                                            <TableCell>{showDate(task.dueDate)}</TableCell>
                                             <TableCell>
                                                 <Badge variant={task.priority === 'high' ? 'destructive' : task.priority === 'medium' ? 'secondary' : 'outline'}>
                                                     {task.priority}
@@ -1097,7 +1098,7 @@ const ProjectManagement: React.FC = () => {
                                                 <TableRow key={cost.id}>
                                                     <TableCell className="font-medium">{cost.description}</TableCell>
                                                     <TableCell className="capitalize">{cost.category}</TableCell>
-                                                    <TableCell>{new Date(cost.date).toLocaleDateString()}</TableCell>
+                                                    <TableCell>{showDate(cost.date)}</TableCell>
                                                     <TableCell>
                                                         <Badge variant={isCredit ? 'secondary' : 'outline'} className="text-xs">
                                                             {isCredit ? 'Credit' : 'Debit'}
@@ -1231,7 +1232,7 @@ const ProjectManagement: React.FC = () => {
                                         <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">Budget minus costs</p>
                                         <p className={cn('text-3xl font-black', profit >= 0 ? 'text-success' : 'text-destructive')}>{formatMoney(profit)}</p>
                                         <div className="h-1 w-full bg-muted rounded-full overflow-hidden">
-                                            <div className="h-full bg-success" style={{ width: `${Math.max(0, Math.min(100, (profit / budget) * 100))}%` }} />
+                                            <div className="h-full bg-success" style={{ width: `${budget > 0 ? Math.max(0, Math.min(100, (profit / budget) * 100)) : 0}%` }} />
                                         </div>
                                     </div>
                                     <div className="space-y-2 p-4 rounded-2xl bg-muted/30 border border-muted/20">

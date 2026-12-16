@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { showDate } from '@/lib/dates';
 import LoadError from '@/components/ui/LoadError';
 import { CreditCard, Calendar, Building, DollarSign, RefreshCw, AlertCircle, CheckCircle, Plus, Pencil, XCircle, BadgeCheck } from 'lucide-react';
 import MainLayout from '@/components/layout/MainLayout';
@@ -328,7 +329,7 @@ const Payments: React.FC = () => {
                     <TableCell>
                       <div className="flex items-center gap-2">
                         <Calendar className="h-4 w-4 text-muted-foreground" />
-                        {new Date(payment.dueDate).toLocaleDateString()}
+                        {showDate(payment.dueDate)}
                       </div>
                     </TableCell>
                     <TableCell>
@@ -414,7 +415,7 @@ const Payments: React.FC = () => {
                     <TableCell>
                       <div className="flex items-center gap-2">
                         <Calendar className="h-4 w-4 text-muted-foreground" />
-                        {new Date(subscription.nextBillingDate).toLocaleDateString()}
+                        {showDate(subscription.nextBillingDate)}
                       </div>
                     </TableCell>
                     <TableCell>

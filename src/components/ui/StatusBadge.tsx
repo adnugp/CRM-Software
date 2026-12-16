@@ -54,7 +54,7 @@ const StatusBadge: React.FC<StatusBadgeProps> = ({ status, variant = 'project' }
       'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border capitalize',
       styles
     )}>
-      {status.replace('-', ' ')}
+      {status.replace(/-/g, ' ')}
     </span>
   );
 };

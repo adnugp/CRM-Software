@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { showDate } from '@/lib/dates';
 import LoadError from '@/components/ui/LoadError';
 import { Calendar, Building, FileCheck, Pencil, Trash2, Upload, User, X } from 'lucide-react';
 import SortHeader from '@/components/ui/SortHeader';
@@ -380,14 +381,14 @@ const Registrations: React.FC = () => {
                   <TableCell className="hidden lg:table-cell">
                     <div className="flex items-center gap-2">
                       <Calendar className="h-4 w-4 text-muted-foreground" />
-                      {new Date(registration.registrationDate).toLocaleDateString()}
+                      {showDate(registration.registrationDate)}
                     </div>
                   </TableCell>
                   <TableCell className="hidden md:table-cell">
                     <div className={`flex items-center gap-2 ${urgency ? EXPIRY_TEXT[urgency] : ''}`} title={urgency ? EXPIRY_LABELS[urgency] : undefined}>
                       <Calendar className="h-4 w-4 shrink-0" />
                       <div>
-                        <p>{registration.expiryDate ? new Date(registration.expiryDate).toLocaleDateString() : '—'}</p>
+                        <p>{showDate(registration.expiryDate)}</p>
                         {urgency && (
                           <p className="text-xs">{urgency === 'expired' ? 'expired' : daysText(dayOf(registration.expiryDate), today)}</p>
                         )}

@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { showDate } from '@/lib/dates';
 import LoadError from '@/components/ui/LoadError';
 import { Phone, Calendar, Briefcase, UserCheck, UserPlus, Pencil, Trash2, Eye, Mail, Building } from 'lucide-react';
 import { Navigate } from 'react-router-dom';
@@ -230,7 +231,7 @@ const Employees: React.FC = () => {
                   <TableCell className="hidden md:table-cell">
                     <div className="flex items-center gap-2">
                       <Calendar className="h-4 w-4 text-muted-foreground" />
-                      {new Date(employee.joinDate).toLocaleDateString()}
+                      {showDate(employee.joinDate)}
                     </div>
                   </TableCell>
                   <TableCell>
@@ -314,7 +315,7 @@ const Employees: React.FC = () => {
                 </div>
                 <div className="flex items-center gap-3 text-sm">
                   <Calendar className="h-4 w-4 text-muted-foreground" />
-                  <span>Joined {new Date(detailEmployee.joinDate).toLocaleDateString()}</span>
+                  <span>Joined {showDate(detailEmployee.joinDate)}</span>
                 </div>
               </div>
             </div>
