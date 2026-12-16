@@ -3,6 +3,7 @@ import { Building2, ImagePlus, Loader2, Plus, RotateCcw, Trash2 } from 'lucide-r
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { storage } from '@/services/firebase';
 import { useAuth } from '@/contexts/AuthContext';
+import { useSales } from '@/contexts/SalesContext';
 import { useData } from '@/contexts/DataContext';
 import { useWorkspace } from '@/contexts/WorkspaceContext';
 import { DIVISION_CODE, hexToHsl, newDivisionId, type Division } from '@/lib/workspace';
@@ -25,6 +26,7 @@ const CompanySettings: React.FC = () => {
   const { user } = useAuth();
   const { workspace, workspaceId, updateWorkspace } = useWorkspace();
   const { projects, tenders, registrations, files } = useData();
+  const { deals } = useSales();
   const { toast } = useToast();
   const canEdit = user?.role === 'admin';
 
@@ -47,11 +49,11 @@ const CompanySettings: React.FC = () => {
   // How many records use each division; a division in use can't be deleted.
   const usage = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const record of [...projects, ...tenders, ...registrations, ...files]) {
+    for (const record of [...projects, ...tenders, ...registrations, ...files, ...deals]) {
       if (record.divisionId) counts.set(record.divisionId, (counts.get(record.divisionId) ?? 0) + 1);
     }
     return counts;
-  }, [projects, tenders, registrations, files]);
+  }, [projects, tenders, registrations, files, deals]);
 
   const problems = useMemo(() => {
     const list: string[] = [];
