@@ -318,6 +318,12 @@ describe('user profiles', () => {
     await assertFails(db('admin').collection('users').doc('employeeB').delete());
   });
 
+  it("an admin can't change their own role, so a company always keeps an admin", async () => {
+    await assertFails(db('admin').collection('users').doc('admin').update({ role: 'manager' }));
+    await assertSucceeds(db('admin').collection('users').doc('admin').update({ name: 'Admin Renamed' }));
+    await assertSucceeds(db('admin').collection('users').doc('manager').update({ role: 'admin' }));
+  });
+
   it('users can edit their own name/avatar but not their role or workspace', async () => {
     await assertSucceeds(db('employee').collection('users').doc('employee').set({ name: 'Renamed', avatar: 'u' }, { merge: true }));
     await assertFails(db('employee').collection('users').doc('employee').update({ role: 'admin' }));

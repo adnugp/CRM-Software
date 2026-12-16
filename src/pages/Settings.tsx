@@ -27,15 +27,19 @@ import {
     DialogTrigger,
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ROLE_LABELS } from '@/config/roles';
 import { useData } from '@/contexts/DataContext';
 
 // Helper Component for User Rows
 // onRemove is left out for the signed-in person's own row: nobody can remove
 // themselves (firestore.rules), so a company always keeps an admin.
+// onRoleChange is given only to admins, and not for their own row.
+const STAFF_ROLE_CHOICES: UserRole[] = ['admin', 'manager', 'user'];
 const StaffRow: React.FC<{
     user: AppUser;
     onRemove?: () => void;
-}> = ({ user, onRemove }) => (
+    onRoleChange?: (role: UserRole) => void;
+}> = ({ user, onRemove, onRoleChange }) => (
     <TableRow className="hover:bg-muted/20 transition-colors">
         <TableCell className="font-medium">
             <div className="flex items-center gap-3">
@@ -49,6 +53,16 @@ const StaffRow: React.FC<{
             </div>
         </TableCell>
         <TableCell>
+            {onRoleChange ? (
+                <Select value={user.role} onValueChange={value => onRoleChange(value as UserRole)}>
+                    <SelectTrigger className="h-8 w-[130px] text-xs" aria-label={`Role for ${user.name}`}>
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {STAFF_ROLE_CHOICES.map(r => <SelectItem key={r} value={r}>{ROLE_LABELS[r]}</SelectItem>)}
+                    </SelectContent>
+                </Select>
+            ) : (
             <span className={`px-2 py-0.5 rounded-full text-[10px] uppercase font-bold ${user.role === 'admin' ? 'bg-red-100 text-red-700 dark:bg-red-900/30' :
                     user.role === 'manager' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30' :
                         user.role === 'user' ? 'bg-green-100 text-green-700 dark:bg-green-900/30' :
@@ -59,6 +73,7 @@ const StaffRow: React.FC<{
                         user.role === 'user' ? 'Employee' :
                             'Client'}
             </span>
+            )}
         </TableCell>
         <TableCell className="text-muted-foreground text-sm hidden md:table-cell">{user.email}</TableCell>
         <TableCell className="text-right">
@@ -85,7 +100,7 @@ const StaffRow: React.FC<{
 
 // Settings Page Component
 const Settings: React.FC = () => {
-    const { user, allUsers, removeUser, updateProfile, updateAvatar, updatePassword } = useAuth();
+    const { user, allUsers, removeUser, changeRole, updateProfile, updateAvatar, updatePassword } = useAuth();
     const { employees, deleteEmployee, updateEmployee } = useData();
     const { toast } = useToast();
     const { reloadWorkspace } = useWorkspace();
@@ -171,6 +186,17 @@ const Settings: React.FC = () => {
             });
         }
         setIsChangingPassword(false);
+    };
+
+    const handleRoleChange = async (target: AppUser, role: UserRole) => {
+        if (role === target.role) return;
+        try {
+            await changeRole(target.id, role);
+            toast({ title: "Role changed", description: `${target.name} is now ${ROLE_LABELS[role]}.` });
+        } catch (err) {
+            console.error('Changing role failed', err);
+            toast({ title: "Role not changed", description: "Something went wrong. Try again.", variant: "destructive" });
+        }
     };
 
     // Removing access or wiping an employee record asks first, in the app's own dialog.
@@ -302,7 +328,12 @@ const Settings: React.FC = () => {
                                                             </TableHeader>
                                                             <TableBody>
                                                                 {allUsers.filter(u => u.role !== 'client').map((u) => (
-                                                                    <StaffRow key={u.id} user={u} onRemove={u.id === user?.id ? undefined : () => handleRemoveUser(u.id, u.name)} />
+                                                                    <StaffRow
+                                                                        key={u.id}
+                                                                        user={u}
+                                                                        onRemove={u.id === user?.id ? undefined : () => handleRemoveUser(u.id, u.name)}
+                                                                        onRoleChange={isAdmin && u.id !== user?.id ? role => handleRoleChange(u, role) : undefined}
+                                                                    />
                                                                 ))}
                                                             </TableBody>
                                                         </Table>

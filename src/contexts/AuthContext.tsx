@@ -14,13 +14,13 @@ import {
   reauthenticateWithCredential,
   User as FirebaseUser
 } from 'firebase/auth';
-import { doc, getDoc, setDoc, collection, getDocs, query, where, writeBatch, increment, onSnapshot } from 'firebase/firestore';
+import { doc, getDoc, setDoc, collection, getDocs, query, where, writeBatch, increment, onSnapshot, updateDoc } from 'firebase/firestore';
 import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 import { createCompanyRecords, type CompanySignup } from '@/services/signup';
 import { acceptInviteRecords, getInvite } from '@/services/invites';
 import { clearPendingSignup, getPendingSignup, savePendingSignup, type PendingSignup } from '@/services/pending';
 import { isStaffRole } from '@/lib/subscription';
-import type { Invite, OnboardResult } from '@/types';
+import type { Invite, OnboardResult, UserRole } from '@/types';
 
 const fetchUserData = async (uid: string): Promise<AppUser | null> => {
   try {
@@ -66,6 +66,8 @@ interface AuthContextType {
   allUsers: (AppUser & { password?: string })[];
   login: (email: string, password: string) => Promise<{ success: boolean; errorCode?: string }>;
   removeUser: (id: string) => Promise<boolean>;
+  /** Admins: switch a staff member between Admin, Manager and Employee. */
+  changeRole: (id: string, role: UserRole) => Promise<void>;
   logout: () => Promise<void>;
   refreshUsers: () => Promise<void>;
   isAuthenticated: boolean;
@@ -336,6 +338,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [allUsers, refreshUsers, user, logout]);
 
+  const changeRole = useCallback(async (id: string, role: UserRole) => {
+    await updateDoc(doc(db, 'users', id), { role });
+    await refreshUsers();
+  }, [refreshUsers]);
+
   const updateProfile = useCallback(async (name: string, email: string): Promise<boolean> => {
     try {
       if (!user || !auth.currentUser) return false;
@@ -425,6 +432,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       allUsers,
       login,
       removeUser,
+      changeRole,
       logout,
       refreshUsers,
       isAuthenticated: !!user,

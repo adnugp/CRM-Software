@@ -243,6 +243,8 @@ service cloud.firestore {
           && !changed().hasAny(['inviteId'])
           && validRole(request.resource.data.role)
           && isStaffRole(request.resource.data.role) == isStaffRole(resource.data.role)
+          // An admin can't change their own role, so a company keeps an admin.
+          && (uid != request.auth.uid || !changed().hasAny(['role']))
           && writable(myWs()))
         || (signedIn() && request.auth.uid == uid
           && changed().hasOnly(['name', 'email', 'avatar'])
