@@ -94,8 +94,6 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
-
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<AppUser | null>(null);
   const [allUsers, setAllUsers] = useState<(AppUser & { password?: string })[]>([]);
@@ -311,30 +309,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, []);
 
-  const inactivityTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const resetInactivityTimer = useCallback(() => {
-    if (inactivityTimerRef.current) {
-      clearTimeout(inactivityTimerRef.current);
-    }
-    inactivityTimerRef.current = setTimeout(() => {
-      console.log('Session expired due to inactivity');
-      logout();
-    }, INACTIVITY_TIMEOUT_MS);
-  }, [logout]);
-
-  useEffect(() => {
-    const events = ['mousedown', 'keydown', 'scroll', 'touchstart', 'mousemove'];
-    const handleActivity = () => resetInactivityTimer();
-    events.forEach(event => window.addEventListener(event, handleActivity));
-    resetInactivityTimer();
-    return () => {
-      events.forEach(event => window.removeEventListener(event, handleActivity));
-      if (inactivityTimerRef.current) {
-        clearTimeout(inactivityTimerRef.current);
-      }
-    };
-  }, [resetInactivityTimer]);
+  // No idle sign-out: people stay signed in until they press Logout
+  // (Firebase keeps the sign-in across browser restarts by default).
 
   const removeUser = useCallback(async (id: string): Promise<boolean> => {
     try {
