@@ -3,9 +3,10 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useWorkspace } from '@/contexts/WorkspaceContext';
 import { useWriteGuard } from '@/hooks/use-write-guard';
 import {
-  getCompanies, addCompany as saveCompany, updateCompany as patchCompany, deleteCompany as removeCompany,
-  getContacts, addContact as saveContact, updateContact as patchContact, deleteContact as removeContact,
-  getDeals, addDeal as saveDeal, updateDeal as patchDeal, deleteDeal as removeDeal, updateDealWithActivity,
+  listenCollection,
+  addCompany as saveCompany, updateCompany as patchCompany, deleteCompany as removeCompany,
+  addContact as saveContact, updateContact as patchContact, deleteContact as removeContact,
+  addDeal as saveDeal, updateDeal as patchDeal, deleteDeal as removeDeal, updateDealWithActivity,
 } from '@/services/firestore';
 import { companyInUse, contactInUse, newActivity, stageChange } from '@/lib/pipeline';
 import { stageById } from '@/config/pipeline';
@@ -62,26 +63,26 @@ export const SalesProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       setLoading(false);
       return;
     }
-    let cancelled = false;
+    // Live lists: changes made by anyone in the company show up without a reload.
     setLoading(true);
-    const empty = (name: string) => (error: unknown) => {
-      console.error(`Error fetching ${name}:`, error);
-      return [];
+    const pending = new Set(['companies', 'contacts', 'deals']);
+    const loaded = (name: string) => {
+      pending.delete(name);
+      if (pending.size === 0) setLoading(false);
     };
-    Promise.all([
-      getCompanies(workspaceId).catch(empty('companies')),
-      getContacts(workspaceId).catch(empty('contacts')),
-      getDeals(workspaceId).catch(empty('deals')),
-    ]).then(([c, k, d]) => {
-      if (cancelled) return;
-      setCompanies(c as Company[]);
-      setContacts(k as Contact[]);
-      setDeals((d as Deal[]).map(x => ({ ...x, activities: x.activities ?? [] })));
-      setLoading(false);
-    });
-    return () => {
-      cancelled = true;
+    const failed = (name: string) => (error: unknown) => {
+      console.error(`Error loading ${name}:`, error);
+      loaded(name);
     };
+    const stops = [
+      listenCollection<Company>(workspaceId, 'companies', items => { setCompanies(items); loaded('companies'); }, failed('companies')),
+      listenCollection<Contact>(workspaceId, 'contacts', items => { setContacts(items); loaded('contacts'); }, failed('contacts')),
+      listenCollection<Deal>(workspaceId, 'deals', items => {
+        setDeals(items.map(x => ({ ...x, activities: x.activities ?? [] })));
+        loaded('deals');
+      }, failed('deals')),
+    ];
+    return () => stops.forEach(stop => stop());
   }, [authLoading, userId, workspaceId, isStaff]);
 
   const companyById = (id?: string) => (id ? companies.find(c => c.id === id) : undefined);

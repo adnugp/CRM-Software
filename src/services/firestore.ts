@@ -8,7 +8,6 @@ import {
   deleteDoc,
   serverTimestamp,
   query,
-  orderBy,
   where,
   DocumentData,
   QueryDocumentSnapshot,
@@ -43,17 +42,15 @@ const fromDoc = <T>(snapshot: QueryDocumentSnapshot<DocumentData>): T => {
   return { id: snapshot.id, ...data } as T;
 };
 
-// Generic helper to get a collection
+// Generic helper to get a collection, newest first. Sorted here rather than
+// with orderBy('createdAt'), which would silently leave out any record that
+// has no createdAt.
 const getCollection = async <T>(wsId: string, collectionName: string): Promise<T[]> => {
-  try {
-    const q = query(wsCollection(wsId, collectionName), orderBy('createdAt', 'desc'));
-    const snapshot = await getDocs(q);
-    return snapshot.docs.map(d => fromDoc<T>(d));
-  } catch (error) {
-    // Fallback if index does not exist yet or other query error
-    const snapshot = await getDocs(wsCollection(wsId, collectionName));
-    return snapshot.docs.map(d => fromDoc<T>(d));
-  }
+  const snapshot = await getDocs(wsCollection(wsId, collectionName));
+  const items = snapshot.docs.map(d => fromDoc<T & { createdAt?: Date }>(d));
+  const time = (x: { createdAt?: Date }) => (x.createdAt instanceof Date ? x.createdAt.getTime() : 0);
+  items.sort((x, y) => time(y) - time(x));
+  return items as T[];
 };
 
 export type Unsubscribe = () => void;
