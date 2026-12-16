@@ -49,3 +49,16 @@ test('default order: still valid soonest first, then expired newest first', () =
   const more = [...list, { name: 'old', company: 'x', type: 't', status: 'expired', registrationDate: '', expiryDate: at(-400) }];
   assert.deepEqual(validFirst(more, TODAY).map(r => r.name), ['C card', 'A permit', 'b licence', 'old']);
 });
+
+test('an Active registration past its expiry date shows as Expired; others keep their status', async () => {
+  const { withLiveStatus } = await import('../../src/lib/registration-list.ts');
+  const r = (status, expiryDate) => ({ id: 'x', status, expiryDate });
+  assert.equal(withLiveStatus(r('active', at(-1)), TODAY).status, 'expired');
+  assert.equal(withLiveStatus(r('active', at(0)), TODAY).status, 'active');
+  assert.equal(withLiveStatus(r('active', `${at(-3)}T10:00:00.000Z`), TODAY).status, 'expired');
+  assert.equal(withLiveStatus(r('pending', at(-1)), TODAY).status, 'pending');
+  assert.equal(withLiveStatus(r('expired', at(30)), TODAY).status, 'expired');
+  assert.equal(withLiveStatus(r('active', ''), TODAY).status, 'active');
+  const same = r('active', at(5));
+  assert.equal(withLiveStatus(same, TODAY), same, 'unchanged records are returned as they are');
+});

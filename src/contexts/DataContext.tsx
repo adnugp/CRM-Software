@@ -1,4 +1,6 @@
-import React, { createContext, useCallback, useContext, useState, useEffect, useRef, ReactNode } from 'react';
+import { withLiveStatus } from '@/lib/registration-list';
+import { todayIso } from '@/lib/tender-register';
+import React, { createContext, useCallback, useContext, useMemo, useState, useEffect, useRef, ReactNode } from 'react';
 import {
   listenCollection, listenProjectsForClient, listenProjectCosts,
   changeRecordList as changeListOnRecord, changeProjectCosts as changeCostsOnProject, type Unsubscribe,
@@ -530,12 +532,19 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     totalProjectsAndTenders: projects.length + tenders.length,
   };
 
+  // Active registrations past their expiry date show as Expired everywhere.
+  const today = todayIso();
+  const shownRegistrations = useMemo(
+    () => registrations.map(r => withLiveStatus(r, today)),
+    [registrations, today],
+  );
+
   return (
     <DataContext.Provider value={{
       projects,
       tenders,
       employees,
-      registrations,
+      registrations: shownRegistrations,
       payments,
       subscriptions,
       partners,

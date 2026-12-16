@@ -19,6 +19,17 @@ export function dayOf(date: string | undefined): string {
   return (date ?? '').slice(0, 10);
 }
 
+/**
+ * The status to show: an Active registration whose expiry date has passed is
+ * Expired, without anyone editing it. Pending and Expired stay as saved, and
+ * renewing (a later expiry date) makes it Active again by itself.
+ */
+export function withLiveStatus<T extends { status: string; expiryDate?: string }>(registration: T, today: string): T {
+  if (registration.status !== 'active') return registration;
+  const days = daysUntil(dayOf(registration.expiryDate), today);
+  return days !== null && days < 0 ? { ...registration, status: 'expired' } : registration;
+}
+
 /** Red: today to 7 days. Amber: 8 to 30 days. Green: later. Grey: expired. '' without a date. */
 export function expiryUrgency(expiryDate: string | undefined, today: string): ExpiryUrgency {
   const days = daysUntil(dayOf(expiryDate), today);
