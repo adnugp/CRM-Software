@@ -179,14 +179,19 @@ export const addProject = async (wsId: string, project: Omit<Project, 'id'>): Pr
  */
 export const reserveNumber = async (wsId: string, counterKey: string, floor: number): Promise<number> => {
   const ref = doc(db, 'workspaces', wsId, 'counters', counterKey);
-  return runTransaction(db, async (tx) => {
+  const step = () => runTransaction(db, async (tx) => {
     const snapshot = await tx.get(ref);
     const current = snapshot.exists() ? Number(snapshot.data().n) || 0 : 0;
-    // The rules let a counter rise by at most 1000 at a time.
+    // The rules let a counter rise by at most 1000 at a time, so a counter far
+    // behind older numbers is stepped up over a few writes until it passes them.
     const n = snapshot.exists() ? Math.min(Math.max(current, floor) + 1, current + 1000) : floor + 1;
     tx.set(ref, { n });
     return n;
   });
+  let n = await step();
+  for (let tries = 0; n <= floor && tries < 1000; tries++) n = await step();
+  if (n <= floor) throw new Error(`Could not reserve a number above ${floor} for ${counterKey}`);
+  return n;
 };
 export const updateProject = async (wsId: string, id: string, project: Partial<Project>): Promise<void> => updateDocument<Project>(wsId, 'projects', id, project);
 
