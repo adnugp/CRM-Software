@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 // itself when the person moves to another page.
 
 /** True when a page's code file could not be loaded, usually after a deploy. */
-export const isChunkLoadError = (error: unknown): boolean =>
+const isChunkLoadError = (error: unknown): boolean =>
   error instanceof Error &&
   /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|ChunkLoadError/i.test(
     `${error.name} ${error.message}`,
