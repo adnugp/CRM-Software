@@ -789,18 +789,7 @@ const ProjectManagement: React.FC = () => {
                                             {getDisplayName(project.assignedTo, project.assignedToName).charAt(0)}
                                         </div>
                                         <h3 className="font-bold text-lg">{getDisplayName(project.assignedTo, project.assignedToName)}</h3>
-                                        <p className="text-sm text-muted-foreground">Senior Project Manager</p>
-
-                                        <div className="w-full mt-6 space-y-3">
-                                            <Button variant="outline" className="w-full justify-start gap-3">
-                                                <Users className="h-4 w-4 text-primary" />
-                                                Contact Manager
-                                            </Button>
-                                            <Button variant="outline" className="w-full justify-start gap-3">
-                                                <Activity className="h-4 w-4 text-primary" />
-                                                Request Meeting
-                                            </Button>
-                                        </div>
+                                        <p className="text-sm text-muted-foreground">Project lead</p>
                                     </CardContent>
                                 </Card>
                             )}
