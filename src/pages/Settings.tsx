@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import DeleteConfirmDialog from '@/components/ui/DeleteConfirmDialog';
 import { User, Users, Bell, Shield, Palette, Info, Sun, Moon, Monitor, Trash2, Mail, Lock, AlertCircle, Camera } from 'lucide-react';
 import MainLayout from '@/components/layout/MainLayout';
 import PageHeader from '@/components/ui/PageHeader';
@@ -85,7 +86,7 @@ const StaffRow: React.FC<{
 // Settings Page Component
 const Settings: React.FC = () => {
     const { user, allUsers, removeUser, updateProfile, updateAvatar, updatePassword } = useAuth();
-    const { employees, registrations, deleteEmployee, updateEmployee, deleteRegistration } = useData();
+    const { employees, deleteEmployee, updateEmployee } = useData();
     const { toast } = useToast();
     const { reloadWorkspace } = useWorkspace();
     const avatarInputRef = useRef<HTMLInputElement>(null);
@@ -162,91 +163,52 @@ const Settings: React.FC = () => {
         setIsChangingPassword(false);
     };
 
-    const handleRemoveUser = async (id: string, name: string) => {
-        console.group(`Auth Action: Revoke Access`);
-        console.info(`Target User: ${name} (${id})`);
+    // Removing access or wiping an employee record asks first, in the app's own dialog.
+    const [pendingAction, setPendingAction] = useState<{ kind: 'revoke' | 'wipe'; id: string; name: string } | null>(null);
+    const handleRemoveUser = (id: string, name: string) => setPendingAction({ kind: 'revoke', id, name });
+    const handleDeleteEmployeeRecord = (id: string, name: string) => setPendingAction({ kind: 'wipe', id, name });
 
-        if (window.confirm(`Are you sure you want to remove ${name}? This will revoke their access immediately.`)) {
-            try {
-                const success = await removeUser(id);
-                console.info(`Result: ${success ? 'Success' : 'Failed/Restricted'}`);
-
-                if (success) {
-                    // Their employee record stays (history), marked inactive.
-                    if (employees.some(e => e.id === id)) {
-                        await updateEmployee(id, { status: 'inactive' }).catch(err =>
-                            console.error('Could not mark the employee record inactive:', err));
-                    }
-                    // Staff count on the plan may have changed.
-                    await reloadWorkspace();
-                    toast({
-                        title: "User Removed",
-                        description: `${name} has been successfully removed from the system.`,
-                    });
-                } else {
-                    toast({
-                        title: "Action Restricted",
-                        description: `Cannot remove ${name}. This account is protected or doesn't exist.`,
-                        variant: "destructive"
-                    });
+    const revokeAccess = async (id: string, name: string) => {
+        try {
+            const success = await removeUser(id);
+            if (success) {
+                // Their employee record stays (history), marked inactive.
+                if (employees.some(e => e.id === id)) {
+                    await updateEmployee(id, { status: 'inactive' }).catch(err =>
+                        console.error('Could not mark the employee record inactive:', err));
                 }
-            } catch (err) {
-                console.error(`Error during revoke:`, err);
+                // Staff count on the plan may have changed.
+                await reloadWorkspace();
+                toast({ title: "User Removed", description: `${name} has been removed from the company.` });
+            } else {
                 toast({
-                    title: "System Error",
-                    description: "An unexpected error occurred while revoking access.",
+                    title: "Action Restricted",
+                    description: `Cannot remove ${name}. This account is protected or doesn't exist.`,
                     variant: "destructive"
                 });
             }
-        } else {
-            console.info(`Action cancelled by user.`);
+        } catch (err) {
+            console.error('Removing access failed', err);
+            toast({ title: "Not removed", description: "Something went wrong while removing access. Try again.", variant: "destructive" });
         }
-        console.groupEnd();
     };
 
-    const handleDeleteEmployeeRecord = async (id: string, name: string) => {
-        console.group(`Data Action: Wipe Employee`);
-        console.info(`Target Employee Record: ${name} (${id})`);
-
-        if (window.confirm(`PERMANENT DELETION: Are you sure you want to delete ${name}'s data? This cannot be undone and is for resigned employees only.`)) {
-            try {
-                await deleteEmployee(id);
-                console.info(`Employee record deleted from context and storage.`);
-                toast({
-                    title: "Employee Record Deleted",
-                    description: "The resigned employee's data has been wiped.",
-                    variant: "destructive"
-                });
-            } catch (err) {
-                console.error(`Error wiping employee:`, err);
-                toast({
-                    title: "Error",
-                    description: "Failed to wipe employee data.",
-                    variant: "destructive"
-                });
-            }
+    const wipeEmployeeRecord = async (id: string) => {
+        try {
+            await deleteEmployee(id);
+            toast({ title: "Employee record deleted", description: "The employee's record has been deleted." });
+        } catch (err) {
+            console.error('Deleting the employee record failed', err);
+            toast({ title: "Not deleted", description: "The employee record could not be deleted. Try again.", variant: "destructive" });
         }
-        console.groupEnd();
     };
 
-    const handleDeleteClientRecord = async (id: string, name: string) => {
-        console.group(`Data Action: Wipe Client`);
-        console.info(`Target Client ID: ${id}`);
-
-        if (window.confirm(`PERMANENT DELETION: Are you sure you want to delete the registration for ${name}? This will wipe all associated metadata.`)) {
-            try {
-                await deleteRegistration(id);
-                console.info(`Client record deleted.`);
-                toast({
-                    title: "Client Record Deleted",
-                    description: "The registration/project record has been wiped.",
-                    variant: "destructive"
-                });
-            } catch (err) {
-                console.error(`Error wiping client:`, err);
-            }
-        }
-        console.groupEnd();
+    const runPendingAction = async () => {
+        if (!pendingAction) return;
+        const { kind, id, name } = pendingAction;
+        setPendingAction(null);
+        if (kind === 'revoke') await revokeAccess(id, name);
+        else await wipeEmployeeRecord(id);
     };
 
     const isAdmin = user?.role === 'admin';
@@ -297,12 +259,6 @@ const Settings: React.FC = () => {
                                                     className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none px-0 h-10 transition-all"
                                                 >
                                                     Staff Offboarding
-                                                </TabsTrigger>
-                                                <TabsTrigger
-                                                    value="clients"
-                                                    className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none px-0 h-10 transition-all"
-                                                >
-                                                    Client Offboarding
                                                 </TabsTrigger>
                                             </TabsList>
                                         </div>
@@ -436,57 +392,6 @@ const Settings: React.FC = () => {
                                             </div>
                                         </TabsContent>
 
-                                        <TabsContent value="clients" className="p-6 m-0">
-                                            <div className="space-y-6">
-                                                <div className="p-4 bg-amber-500/5 border border-amber-500/20 rounded-xl">
-                                                    <p className="text-sm font-semibold text-amber-600 flex items-center gap-2">
-                                                        <AlertCircle className="h-4 w-4" />
-                                                        Closed Client/Project Data Removal
-                                                    </p>
-                                                    <p className="text-xs text-muted-foreground mt-1">
-                                                        Permanently remove registration data or completed project records. Typically used when a client project cycle ends.
-                                                    </p>
-                                                </div>
-                                                <div className="border rounded-xl overflow-hidden shadow-sm">
-                                                    <Table>
-                                                        <TableHeader>
-                                                            <TableRow className="bg-muted/50">
-                                                                <TableHead>Entity Name</TableHead>
-                                                                <TableHead>Company</TableHead>
-                                                                <TableHead>Status</TableHead>
-                                                                <TableHead className="text-right">Wipe Record</TableHead>
-                                                            </TableRow>
-                                                        </TableHeader>
-                                                        <TableBody>
-                                                            {registrations.length === 0 ? (
-                                                                <TableRow><TableCell colSpan={4} className="text-center py-10">No registration records found.</TableCell></TableRow>
-                                                            ) : (
-                                                                registrations.map((reg) => (
-                                                                    <TableRow key={reg.id} className="hover:bg-muted/20">
-                                                                        <TableCell className="font-bold">{reg.name}</TableCell>
-                                                                        <TableCell className="text-sm">{reg.company}</TableCell>
-                                                                        <TableCell>
-                                                                            <span className="text-[10px] uppercase font-bold bg-muted px-2 py-0.5 rounded-full">{reg.status}</span>
-                                                                        </TableCell>
-                                                                        <TableCell className="text-right">
-                                                                            <Button
-                                                                                variant="outline"
-                                                                                size="sm"
-                                                                                className="text-destructive hover:bg-destructive hover:text-white border-destructive/30"
-                                                                                onClick={() => handleDeleteClientRecord(reg.id, reg.name)}
-                                                                            >
-                                                                                <Trash2 className="h-4 w-4 md:mr-2" />
-                                                                                <span className="hidden md:inline">Wipe Profile</span>
-                                                                            </Button>
-                                                                        </TableCell>
-                                                                    </TableRow>
-                                                                ))
-                                                            )}
-                                                        </TableBody>
-                                                    </Table>
-                                                </div>
-                                            </div>
-                                        </TabsContent>
                                     </Tabs>
                                 </CardContent>
                             </Card>
@@ -708,6 +613,15 @@ const Settings: React.FC = () => {
                     </div>
                 </div>
             </div>
+            <DeleteConfirmDialog
+                open={!!pendingAction}
+                onOpenChange={(open) => { if (!open) setPendingAction(null); }}
+                title={pendingAction?.kind === 'revoke' ? `Remove ${pendingAction?.name ?? ''}?` : `Delete ${pendingAction?.name ?? ''}'s record?`}
+                description={pendingAction?.kind === 'revoke'
+                    ? 'They lose access to the company straight away. Their employee record stays, marked inactive.'
+                    : 'Their employee record is deleted for good. This is for people who have left. It cannot be undone.'}
+                onConfirm={runPendingAction}
+            />
         </MainLayout>
     );
 };
