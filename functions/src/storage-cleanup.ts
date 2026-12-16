@@ -26,18 +26,49 @@ function isOwnUpload(path: string, ws: string): boolean {
     && OWN_FOLDERS.includes(parts[2]) && !!parts[3] && parts[3] !== '..' && parts[3] !== '.';
 }
 
-/** Every uploaded file of this company that a record holds, wherever in the record. */
-export function storagePaths(value: unknown, ws: string, found: Set<string> = new Set()): Set<string> {
-  if (typeof value === 'string') {
-    const path = pathFromUrl(value);
+type FileLike = { data?: unknown } | null | undefined;
+type RecordLike = {
+  documents?: FileLike[];
+  documentFile?: FileLike;
+  document?: unknown;
+  tasks?: { fileAttachment?: FileLike }[];
+};
+
+/**
+ * The file links a record holds, from its file fields only (documents, the
+ * main document, task attachments): a link pasted into any other field is
+ * never treated as one of the record's files.
+ */
+function fileLinks(value: unknown): string[] {
+  if (!value || typeof value !== 'object') return [];
+  const record = value as RecordLike;
+  const files: FileLike[] = [
+    ...(Array.isArray(record.documents) ? record.documents : []),
+    record.documentFile,
+    typeof record.document === 'object' ? (record.document as FileLike) : undefined,
+    ...(Array.isArray(record.tasks) ? record.tasks.map(t => t?.fileAttachment) : []),
+  ];
+  return files.map(f => f?.data).filter((d): d is string => typeof d === 'string');
+}
+
+/** Every uploaded file of this company that a record holds in its file fields. */
+export function storagePaths(value: unknown, ws: string): Set<string> {
+  const found = new Set<string>();
+  for (const link of fileLinks(value)) {
+    const path = pathFromUrl(link);
     if (path && isOwnUpload(path, ws)) found.add(path);
-  } else if (Array.isArray(value)) {
-    for (const item of value) storagePaths(item, ws, found);
-  } else if (value && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
-    // Plain objects only: references and timestamps are never file links.
-    for (const item of Object.values(value)) storagePaths(item, ws, found);
   }
   return found;
+}
+
+/**
+ * The paths no other record of the company holds. A file still held
+ * elsewhere is never deleted, even if it was copied there.
+ */
+export function notHeldElsewhere(paths: string[], otherRecords: unknown[], ws: string): string[] {
+  const held = new Set<string>();
+  for (const record of otherRecords) for (const path of storagePaths(record, ws)) held.add(path);
+  return paths.filter(path => !held.has(path));
 }
 
 /** Files the record held before this write and no longer holds after it. */

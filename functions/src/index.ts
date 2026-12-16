@@ -13,7 +13,7 @@ import { assignedMail, inviteMail, isDocId, todayInDubai, newAssignees, sendOnce
 import { SECRETS, appUrl, claim, deliverer, release, senderName } from './delivery.js';
 import { recipient } from './recipients.js';
 import { runReminders } from './reminders.js';
-import { removedFiles } from './storage-cleanup.js';
+import { notHeldElsewhere, removedFiles } from './storage-cleanup.js';
 
 initializeApp();
 // Same location as the Firestore database.
@@ -175,11 +175,20 @@ export const onUserProfileDeleted = onDocumentDeleted(
  * A record that stops holding an uploaded file (document removed, or the
  * record deleted) deletes that file from Storage, so its old link stops working.
  */
-const filesCleanup = (collection: 'projects' | 'tenders' | 'files') => onDocumentWritten(
+const FILE_COLLECTIONS = ['projects', 'tenders', 'files'] as const;
+const filesCleanup = (collection: typeof FILE_COLLECTIONS[number]) => onDocumentWritten(
   { document: `workspaces/{ws}/${collection}/{id}`, retry: true, timeoutSeconds: 120 },
   async (event) => {
-    const { ws } = event.params;
-    const paths = removedFiles(event.data?.before.data(), event.data?.after.data(), ws);
+    const { ws, id } = event.params;
+    const removed = removedFiles(event.data?.before.data(), event.data?.after.data(), ws);
+    if (!removed.length) return;
+    // Safety check: never delete a file that another record still holds.
+    const others: unknown[] = [];
+    for (const name of FILE_COLLECTIONS) {
+      const snap = await db.collection(`workspaces/${ws}/${name}`).get();
+      for (const doc of snap.docs) if (!(name === collection && doc.id === id)) others.push(doc.data());
+    }
+    const paths = notHeldElsewhere(removed, others, ws);
     if (!paths.length) return;
     const bucket = getStorage().bucket();
     await Promise.all(paths.map(path => bucket.file(path).delete({ ignoreNotFound: true })));
