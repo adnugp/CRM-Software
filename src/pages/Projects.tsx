@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { ReadOnlyError } from '@/hooks/use-write-guard';
 import { showDate } from '@/lib/dates';
 import LoadError from '@/components/ui/LoadError';
 import { Calendar, User, Building, Pencil, Trash2, Upload, Eye, Files } from 'lucide-react';
@@ -113,12 +114,23 @@ const Projects: React.FC = () => {
 
   const confirmDelete = async () => {
     if (projectToDelete) {
-      await deleteProject(projectToDelete.id);
-      toast({
-        title: 'Project deleted',
-        description: `"${projectToDelete.name}" has been deleted successfully.`,
-      });
-      setProjectToDelete(null);
+      try {
+        await deleteProject(projectToDelete.id);
+        toast({
+          title: 'Project deleted',
+          description: `"${projectToDelete.name}" has been deleted successfully.`,
+        });
+        setProjectToDelete(null);
+      } catch (error) {
+        // A read-only company has already been told why.
+        if (error instanceof ReadOnlyError) return;
+        console.error('Delete failed', error);
+        toast({
+          title: 'Not deleted',
+          description: `"${projectToDelete.name}" could not be deleted. Check your connection and try again.`,
+          variant: 'destructive',
+        });
+      }
     }
   };
 

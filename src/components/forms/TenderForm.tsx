@@ -471,7 +471,7 @@ const TenderForm: React.FC<TenderFormProps> = ({
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                 Cancel
               </Button>
-              <Button type="submit" className="gradient-primary text-primary-foreground min-w-[120px]">
+              <Button type="submit" className="gradient-primary text-primary-foreground min-w-[120px]" disabled={form.formState.isSubmitting}>
                 {isEditing ? 'Update Tender' : 'Create Tender'}
               </Button>
             </DialogFooter>

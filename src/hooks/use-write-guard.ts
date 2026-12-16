@@ -3,6 +3,11 @@ import { useWorkspace } from '@/contexts/WorkspaceContext';
 import { readOnlyMessage } from '@/lib/subscription';
 import { toast } from '@/hooks/use-toast';
 
+/** Thrown when a read-only company tries to save; the message is already shown. */
+export class ReadOnlyError extends Error {
+  name = 'ReadOnlyError';
+}
+
 /**
  * Wraps a write so read-only companies (trial ended / suspended) get a clear
  * message instead of a raw permission error from Firestore.
@@ -15,7 +20,7 @@ export function useWriteGuard() {
         if (!access.canWrite) {
           const message = readOnlyMessage(access.state);
           toast({ title: 'Read-only', description: message, variant: 'destructive' });
-          throw new Error(message);
+          throw new ReadOnlyError(message);
         }
         return fn(...args);
       },

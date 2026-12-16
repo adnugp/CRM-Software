@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { ReadOnlyError } from '@/hooks/use-write-guard';
 import { showDate } from '@/lib/dates';
 import LoadError from '@/components/ui/LoadError';
 import { Calendar, Building, FileCheck, Pencil, Trash2, Upload, User, X } from 'lucide-react';
@@ -158,12 +159,23 @@ const Registrations: React.FC = () => {
 
   const confirmDelete = async () => {
     if (registrationToDelete) {
-      await deleteRegistration(registrationToDelete.id);
-      toast({
-        title: 'Registration deleted',
-        description: `"${registrationToDelete.name}" has been deleted successfully.`,
-      });
-      setRegistrationToDelete(null);
+      try {
+        await deleteRegistration(registrationToDelete.id);
+        toast({
+          title: 'Registration deleted',
+          description: `"${registrationToDelete.name}" has been deleted successfully.`,
+        });
+        setRegistrationToDelete(null);
+      } catch (error) {
+        // A read-only company has already been told why.
+        if (error instanceof ReadOnlyError) return;
+        console.error('Delete failed', error);
+        toast({
+          title: 'Not deleted',
+          description: `"${registrationToDelete.name}" could not be deleted. Check your connection and try again.`,
+          variant: 'destructive',
+        });
+      }
     }
   };
 
