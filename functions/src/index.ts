@@ -5,12 +5,15 @@
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { logger, setGlobalOptions } from 'firebase-functions/v2';
-import { onDocumentCreated, onDocumentWritten } from 'firebase-functions/v2/firestore';
+import { onDocumentCreated, onDocumentDeleted, onDocumentWritten } from 'firebase-functions/v2/firestore';
+import { getAuth } from 'firebase-admin/auth';
+import { getStorage } from 'firebase-admin/storage';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { assignedMail, inviteMail, isDocId, todayInDubai, newAssignees, sendOnce, sendToEach, uploadSummaryMail, type TenderData } from './mail-logic.js';
 import { SECRETS, appUrl, claim, deliverer, release, senderName } from './delivery.js';
 import { recipient } from './recipients.js';
 import { runReminders } from './reminders.js';
+import { removedFiles } from './storage-cleanup.js';
 
 initializeApp();
 // Same location as the Firestore database.
@@ -148,3 +151,42 @@ export const dailyTenderReminders = onSchedule(
     if (counts.failed) throw new Error(`${counts.failed} tender reminders failed`);
   },
 );
+
+/**
+ * Removing someone in Settings deletes their profile; this deletes their
+ * login too, so it can't be used again (and the email is free to be invited
+ * or to sign up afresh). Profiles are deleted nowhere else.
+ */
+export const onUserProfileDeleted = onDocumentDeleted(
+  { document: 'users/{uid}', retry: true, timeoutSeconds: 60 },
+  async (event) => {
+    const { uid } = event.params;
+    try {
+      await getAuth().deleteUser(uid);
+      logger.info('Login deleted for removed user', { uid });
+    } catch (err) {
+      if ((err as { code?: string }).code === 'auth/user-not-found') return;
+      throw err;
+    }
+  },
+);
+
+/**
+ * A record that stops holding an uploaded file (document removed, or the
+ * record deleted) deletes that file from Storage, so its old link stops working.
+ */
+const filesCleanup = (collection: 'projects' | 'tenders' | 'files') => onDocumentWritten(
+  { document: `workspaces/{ws}/${collection}/{id}`, retry: true, timeoutSeconds: 120 },
+  async (event) => {
+    const { ws } = event.params;
+    const paths = removedFiles(event.data?.before.data(), event.data?.after.data(), ws);
+    if (!paths.length) return;
+    const bucket = getStorage().bucket();
+    await Promise.all(paths.map(path => bucket.file(path).delete({ ignoreNotFound: true })));
+    logger.info('Removed files deleted from Storage', { ws, collection, count: paths.length });
+  },
+);
+
+export const onProjectFilesChanged = filesCleanup('projects');
+export const onTenderFilesChanged = filesCleanup('tenders');
+export const onFileRecordChanged = filesCleanup('files');
