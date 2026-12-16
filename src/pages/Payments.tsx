@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { showDate } from '@/lib/dates';
 import LoadError from '@/components/ui/LoadError';
-import { CreditCard, Calendar, Building, DollarSign, RefreshCw, AlertCircle, CheckCircle, Plus, Pencil, XCircle, BadgeCheck } from 'lucide-react';
+import { CreditCard, Calendar, Building, DollarSign, RefreshCw, AlertCircle, CheckCircle, Plus, Pencil, XCircle } from 'lucide-react';
 import MainLayout from '@/components/layout/MainLayout';
 import PageHeader from '@/components/ui/PageHeader';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -35,24 +35,6 @@ const formatCurrency = (amount: number) => {
   return `${CURRENCY} ${amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 };
 
-const Plans: Record<string, { label: string; color: string }> = {
-  basic: { label: 'Basic', color: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300' },
-  pro: { label: 'Pro', color: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
-  enterprise: { label: 'Enterprise', color: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400' },
-};
-
-const getPlanBadge = (subscription: Subscription) => {
-  const key = subscription.name?.toLowerCase().includes('enterprise') ? 'enterprise'
-    : subscription.name?.toLowerCase().includes('pro') ? 'pro'
-    : 'basic';
-  const plan = Plans[key] || Plans.basic;
-  return (
-    <Badge className={`${plan.color} border-none font-semibold`}>
-      <BadgeCheck className="h-3 w-3 mr-1" />
-      {plan.label}
-    </Badge>
-  );
-};
 
 const Payments: React.FC = () => {
   const {
@@ -378,7 +360,6 @@ const Payments: React.FC = () => {
               <TableHeader>
                 <TableRow className="bg-muted/50">
                   <TableHead>Service Name</TableHead>
-                  <TableHead>Plan</TableHead>
                   <TableHead>Provider</TableHead>
                   <TableHead>Amount</TableHead>
                   <TableHead>VAT (5%)</TableHead>
@@ -393,9 +374,6 @@ const Payments: React.FC = () => {
                   <TableRow key={subscription.id} className="hover:bg-muted/30 transition-colors">
                     <TableCell className="font-medium text-foreground">
                       {subscription.name}
-                    </TableCell>
-                    <TableCell>
-                      {getPlanBadge(subscription)}
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {subscription.provider}
