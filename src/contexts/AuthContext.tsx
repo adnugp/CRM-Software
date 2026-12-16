@@ -72,7 +72,8 @@ interface AuthContextType {
   loading: boolean;
   updateProfile: (name: string, email: string) => Promise<boolean>;
   updateAvatar: (file: File) => Promise<string | null>;
-  updatePassword: (current: string, newP: string) => Promise<boolean>;
+  /** Resolves to null when the password changed, otherwise a message to show. */
+  updatePassword: (current: string, newP: string) => Promise<string | null>;
   /** True for the product owner (super admin): /platformOwners/{uid} exists. */
   isOwner: boolean;
   /**
@@ -415,20 +416,30 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [user, refreshUsers]);
 
-  const updatePassword = useCallback(async (current: string, newP: string): Promise<boolean> => {
+  const updatePassword = useCallback(async (current: string, newP: string): Promise<string | null> => {
+    const firebaseUser = auth.currentUser;
+    if (!firebaseUser?.email) return 'You are not signed in. Sign in again and retry.';
     try {
-      const firebaseUser = auth.currentUser;
-      if (!firebaseUser?.email) return false;
       // Verify the current password first. This stops someone at an unlocked
       // session from changing the password, and satisfies Firebase's
       // "requires recent login" check for sensitive operations.
       const credential = EmailAuthProvider.credential(firebaseUser.email, current);
       await reauthenticateWithCredential(firebaseUser, credential);
-      await updateFirebasePassword(firebaseUser, newP);
-      return true;
     } catch (e) {
-      console.error('Update password error:', e);
-      return false;
+      const code = (e as { code?: string }).code ?? '';
+      if (code === 'auth/too-many-requests') return 'Too many attempts. Wait a few minutes and try again.';
+      if (code === 'auth/network-request-failed') return 'No connection. Check your internet and try again.';
+      return 'Current password was incorrect.';
+    }
+    try {
+      await updateFirebasePassword(firebaseUser, newP);
+      return null;
+    } catch (e) {
+      const code = (e as { code?: string }).code ?? '';
+      if (code === 'auth/weak-password') return 'That new password is too weak. Use at least 8 characters.';
+      if (code === 'auth/network-request-failed') return 'No connection. Check your internet and try again.';
+      console.error('Update password error:', code);
+      return 'The password could not be changed. Try again.';
     }
   }, []);
 

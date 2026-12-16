@@ -129,12 +129,22 @@ const Settings: React.FC = () => {
                 title: "Profile Updated",
                 description: "Your changes have been saved successfully.",
             });
+        } else {
+            toast({
+                title: "Not saved",
+                description: "Your profile could not be saved. Check your connection and try again.",
+                variant: "destructive",
+            });
         }
         setIsUpdatingProfile(false);
     };
 
     const handleChangePassword = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (newPassword.length < 8) {
+            toast({ title: "Password too short", description: "Use at least 8 characters for your new password.", variant: "destructive" });
+            return;
+        }
         if (newPassword !== confirmNewPassword) {
             toast({
                 title: "Error",
@@ -144,8 +154,8 @@ const Settings: React.FC = () => {
             return;
         }
         setIsChangingPassword(true);
-        const success = await updatePassword(currentPassword, newPassword);
-        if (success) {
+        const problem = await updatePassword(currentPassword, newPassword);
+        if (!problem) {
             toast({
                 title: "Password Changed",
                 description: "Your security credentials have been updated.",
@@ -156,7 +166,7 @@ const Settings: React.FC = () => {
         } else {
             toast({
                 title: "Change Failed",
-                description: "Current password was incorrect.",
+                description: problem,
                 variant: "destructive"
             });
         }
