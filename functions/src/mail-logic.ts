@@ -147,14 +147,30 @@ export type InviteData = {
   expiresAt?: Date;
 };
 
+/**
+ * A person or company name safe to put in an email that goes to a stranger:
+ * anything that looks like a web address is removed and it is kept short, so
+ * an invite can't be used to send someone a link through our mailbox.
+ */
+export function safeName(value: string | undefined): string {
+  return String(value ?? '')
+    .replace(/\b(?:https?:\/\/|www\.)\S*/gi, ' ')
+    .replace(/\S+\.[a-z]{2,}(?:\/\S*)?/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 60)
+    .trim();
+}
+
 const ROLE_WORDS: Record<string, string> = { admin: 'an admin', manager: 'a manager', staff: 'a team member', client: 'a client' };
 
 /** The email that carries an invite link. */
 export function inviteMail(invite: InviteData, appUrl: string): Mail {
-  const company = invite.workspaceName?.trim() || 'your company';
+  const company = safeName(invite.workspaceName) || 'your company';
   const role = ROLE_WORDS[invite.role ?? ''] ?? 'a team member';
   const link = `${appUrl}/join/${encodeURIComponent(invite.id)}`;
-  const greeting = invite.name?.trim() ? `Hello ${invite.name.trim()},` : 'Hello,';
+  const person = safeName(invite.name);
+  const greeting = person ? `Hello ${person},` : 'Hello,';
   const until = invite.expiresAt && !Number.isNaN(invite.expiresAt.getTime())
     ? `The link works until ${formatClosingDate(invite.expiresAt.toISOString().slice(0, 10))}.`
     : '';

@@ -32,3 +32,15 @@ describe('inviteMail', () => {
     assert.ok(!/works until/.test(mail.text));
   });
 });
+
+describe('safeName', () => {
+  it('drops links and trims long names', async () => {
+    const { safeName } = await import('../../functions/src/mail-logic.ts');
+    assert.equal(safeName('Sara Ali'), 'Sara Ali');
+    assert.equal(safeName('Win a prize at https://evil.test now'), 'Win a prize at now');
+    assert.equal(safeName('see www.evil.test'), 'see');
+    assert.equal(safeName('evil.com/login'), '');
+    assert.equal(safeName('x'.repeat(200)).length, 60);
+    assert.equal(safeName(undefined), '');
+  });
+});

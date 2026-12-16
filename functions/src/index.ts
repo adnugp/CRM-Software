@@ -7,7 +7,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { logger, setGlobalOptions } from 'firebase-functions/v2';
 import { onDocumentCreated, onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
-import { assignedMail, inviteMail, isDocId, newAssignees, sendOnce, sendToEach, uploadSummaryMail, type TenderData } from './mail-logic.js';
+import { assignedMail, inviteMail, isDocId, todayInDubai, newAssignees, sendOnce, sendToEach, uploadSummaryMail, type TenderData } from './mail-logic.js';
 import { SECRETS, appUrl, claim, deliverer, release, senderName } from './delivery.js';
 import { recipient } from './recipients.js';
 import { runReminders } from './reminders.js';
@@ -81,6 +81,19 @@ export const onMailRequestCreated = onDocumentCreated(
 );
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** At most this many invite emails per company per day (Dubai date). */
+const INVITE_EMAILS_PER_DAY = 30;
+
+/** Counts one invite email for the company today; false once the day's limit is reached. */
+async function takeInviteQuota(ws: string): Promise<boolean> {
+  const ref = db.doc(`mailQuota/${ws}_invites_${todayInDubai(new Date())}`);
+  return db.runTransaction(async (tx) => {
+    const used = Number((await tx.get(ref)).get('count') ?? 0);
+    if (used >= INVITE_EMAILS_PER_DAY) return false;
+    tx.set(ref, { count: used + 1 }, { merge: true });
+    return true;
+  });
+}
 
 /** Emails the invite link to the person invited (Settings or the Employees page). */
 export const onInviteCreated = onDocumentCreated(
@@ -96,7 +109,15 @@ export const onInviteCreated = onDocumentCreated(
     }
     const expiresAt: Date | undefined = invite.expiresAt?.toDate?.();
     if (expiresAt && expiresAt.getTime() < Date.now()) return;
-    const from = isDocId(invite.workspaceId) ? await senderName(db, invite.workspaceId) : 'CRM';
+    if (!isDocId(invite.workspaceId)) return;
+    const ws: string = invite.workspaceId;
+    // The company name comes from the company record, not from the invite.
+    const workspaceName = String((await db.doc(`workspaces/${ws}`).get()).get('name') || '');
+    if (!(await takeInviteQuota(ws))) {
+      logger.warn('Invite not emailed: daily limit reached', { ws, token });
+      return;
+    }
+    const from = await senderName(db, ws);
     const deliver = deliverer(db);
     await sendOnce(
       claim(db),
@@ -105,7 +126,7 @@ export const onInviteCreated = onDocumentCreated(
         email,
         name: invite.name,
         role: invite.role,
-        workspaceName: invite.workspaceName,
+        workspaceName,
         expiresAt,
       }, appUrl())),
       `invite_${token}`,

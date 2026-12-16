@@ -2,7 +2,7 @@ import nodemailer from 'nodemailer';
 import type { Transporter } from 'nodemailer';
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 import { defineSecret } from 'firebase-functions/params';
-import type { Mail } from './mail-logic.js';
+import { safeName, type Mail } from './mail-logic.js';
 
 /** The company mailbox address and its Google app password (set with `firebase functions:secrets:set`). */
 export const SMTP_USER = defineSecret('SMTP_USER');
@@ -71,6 +71,6 @@ export function release(db: Firestore): (id: string) => Promise<void> {
 /** "{Workspace name} CRM", the sender name on every email. */
 export async function senderName(db: Firestore, ws: string): Promise<string> {
   const snap = await db.doc(`workspaces/${ws}`).get();
-  const name = String(snap.get('name') || '').trim();
+  const name = safeName(String(snap.get('name') || ''));
   return name ? `${name} CRM` : 'CRM';
 }
