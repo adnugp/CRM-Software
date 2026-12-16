@@ -4,9 +4,11 @@ import { ProjectTask } from '@/types';
 
 interface ProjectTimelineProps {
   tasks: ProjectTask[];
+  /** Clients see each milestone's status and date, not which staff member has it. */
+  forClient?: boolean;
 }
 
-const ProjectTimeline: React.FC<ProjectTimelineProps> = ({ tasks }) => {
+const ProjectTimeline: React.FC<ProjectTimelineProps> = ({ tasks, forClient = false }) => {
   // Tasks only carry a due date; order the timeline by it, undated tasks last.
   const dueTime = (t: ProjectTask) => {
     const time = t.dueDate ? new Date(t.dueDate).getTime() : NaN;
@@ -36,7 +38,11 @@ const ProjectTimeline: React.FC<ProjectTimelineProps> = ({ tasks }) => {
               <time className="font-mono text-xs text-primary">{task.dueDate ? new Date(task.dueDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'No date'}</time>
             </div>
             <div className="text-xs text-muted-foreground line-clamp-2">
-              Assigned to: <span className="text-foreground font-medium">{task.assignedToName}</span>
+              {forClient ? (
+                <span className="capitalize">{task.status.replace(/-/g, ' ')}</span>
+              ) : (
+                <>Assigned to: <span className="text-foreground font-medium">{task.assignedToName}</span></>
+              )}
             </div>
           </div>
         </div>

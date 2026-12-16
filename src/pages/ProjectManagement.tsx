@@ -136,6 +136,11 @@ const ProjectManagement: React.FC = () => {
         return mergeCosts(loadedCosts.forId === projectId ? loadedCosts.list : [], legacyCosts);
     }, [canSeeCosts, loadedCosts, projectId, legacyCosts]);
 
+    // Every document on the project (older records kept only one).
+    const sharedDocuments = project?.documents?.length
+        ? project.documents
+        : project?.documentFile ? [project.documentFile] : [];
+
     const projectAssignee = project?.assignedTo;
     const totalProjectsForAssignee = useMemo(() => {
         if (!projectAssignee) return 0;
@@ -803,7 +808,7 @@ const ProjectManagement: React.FC = () => {
                             <h2 className="text-2xl font-bold">Project Journey & Milestones</h2>
                             <p className="text-muted-foreground">Real-time tracking of key deliverables and current progress</p>
                         </div>
-                        <ProjectTimeline tasks={tasks} />
+                        <ProjectTimeline tasks={tasks} forClient={isClient} />
                     </div>
                 </TabsContent>
 
@@ -815,57 +820,24 @@ const ProjectManagement: React.FC = () => {
                         </CardHeader>
                         <CardContent>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                {project.documentFile || project.document ? (
-                                    <div className="p-4 rounded-xl border border-primary/10 bg-primary/5 flex items-center justify-between group hover:bg-primary/10 transition-colors">
-                                        <div className="flex items-center gap-3">
-                                            <div className="h-10 w-10 rounded-lg bg-white dark:bg-muted flex items-center justify-center shadow-sm">
+                                {sharedDocuments.map((file, index) => (
+                                    <div key={`${file.name}-${index}`} className="p-4 rounded-xl border border-primary/10 bg-primary/5 flex items-center justify-between gap-3">
+                                        <div className="flex items-center gap-3 min-w-0">
+                                            <div className="h-10 w-10 rounded-lg bg-white dark:bg-muted flex items-center justify-center shadow-sm shrink-0">
                                                 <FileText className="h-6 w-6 text-primary" />
                                             </div>
-                                            <div>
-                                                <p className="font-bold text-sm">{project.document || project.documentFile?.name}</p>
-                                                <p className="text-[10px] text-muted-foreground uppercase tracking-widest">Finalized Specification</p>
-                                            </div>
+                                            <p className="font-bold text-sm truncate">{file.name}</p>
                                         </div>
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            className="opacity-0 group-hover:opacity-100 transition-opacity"
-                                            onClick={() => {
-                                                const fileData = project.documentFile;
-                                                if (fileData?.data) {
-                                                    try {
-                                                        const link = document.createElement('a');
-                                                        link.href = fileData.data;
-                                                        link.download = fileData.name || 'document';
-                                                        document.body.appendChild(link);
-                                                        link.click();
-                                                        document.body.removeChild(link);
-                                                        toast({
-                                                            title: 'Download started',
-                                                            description: `"${fileData.name}" is being downloaded.`,
-                                                        });
-                                                    } catch {
-                                                        toast({
-                                                            title: 'Download failed',
-                                                            description: 'Could not download the file. Try again.',
-                                                            variant: 'destructive',
-                                                        });
-                                                    }
-                                                } else if (project.document) {
-                                                    window.open(project.document, '_blank');
-                                                } else {
-                                                    toast({
-                                                        title: 'No file',
-                                                        description: 'No document is attached to this project.',
-                                                        variant: 'destructive',
-                                                    });
-                                                }
-                                            }}
-                                        >
-                                            Download
-                                        </Button>
+                                        {file.data ? (
+                                            <Button variant="outline" size="sm" asChild>
+                                                <a href={file.data} target="_blank" rel="noopener noreferrer" download={file.name}>
+                                                    Download
+                                                </a>
+                                            </Button>
+                                        ) : null}
                                     </div>
-                                ) : (
+                                ))}
+                                {sharedDocuments.length === 0 && (
                                     <div className="col-span-2 text-center py-10 text-muted-foreground italic border-2 border-dashed rounded-2xl">
                                         No shared documents available for this project yet.
                                     </div>
