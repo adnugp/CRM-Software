@@ -106,7 +106,7 @@ const Join: React.FC = () => {
     e.preventDefault();
     setError('');
     if (name.trim().length < 2) return setError('Enter your name.');
-    if (password.length < 6) return setError('Use at least 6 characters for your password.');
+    if (password.length < 8) return setError('Use at least 8 characters for your password.');
     if (password !== confirm) return setError('Passwords do not match.');
     await finish();
   };

@@ -33,8 +33,20 @@ service firebase.storage {
       return request.resource.size < mb * 1024 * 1024;
     }
 
+    // Ordinary pictures only: an SVG can carry script.
     function isImage() {
-      return request.resource.contentType.matches('image/.*');
+      return request.resource.contentType in ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+    }
+
+    // The types the upload buttons offer (PDF, Word, Excel, pictures, MP4),
+    // so nothing like a web page or script can be stored and opened.
+    function isDocument() {
+      return request.resource.contentType in [
+        'application/pdf',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'image/png', 'image/jpeg', 'video/mp4'
+      ];
     }
 
     // Mirrors writable() in firestore.rules: no uploads once a trial has ended
@@ -49,14 +61,14 @@ service firebase.storage {
     match /workspaces/{ws}/documents/{fileName} {
       allow read: if isStaffOf(ws);
       allow delete: if isStaffOf(ws) && writable(ws);
-      allow create, update: if isStaffOf(ws) && writable(ws) && underMB(50);
+      allow create, update: if isStaffOf(ws) && writable(ws) && isDocument() && underMB(50);
     }
 
     // Attachments on project tasks.
     match /workspaces/{ws}/task-attachments/{fileName} {
       allow read: if isStaffOf(ws);
       allow delete: if isStaffOf(ws) && writable(ws);
-      allow create, update: if isStaffOf(ws) && writable(ws) && underMB(50);
+      allow create, update: if isStaffOf(ws) && writable(ws) && isDocument() && underMB(50);
     }
 
     // Company logo (Settings → Company).

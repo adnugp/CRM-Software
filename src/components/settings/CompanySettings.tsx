@@ -15,6 +15,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 
 const DEFAULT_COLOR = '#16a34a'; // the default theme's green (src/index.css)
+const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 const MAX_LOGO_MB = 2;
 
 /**
@@ -82,8 +83,9 @@ const CompanySettings: React.FC = () => {
 
   const handleLogo = async (file?: File) => {
     if (!file) return;
-    if (!file.type.startsWith('image/') || file.size > MAX_LOGO_MB * 1024 * 1024) {
-      toast({ title: 'Logo not accepted', description: `Choose an image under ${MAX_LOGO_MB} MB (PNG, JPG or SVG).`, variant: 'destructive' });
+    // Matches storage.rules: ordinary pictures only (an SVG can carry script).
+    if (!LOGO_TYPES.includes(file.type) || file.size > MAX_LOGO_MB * 1024 * 1024) {
+      toast({ title: 'Logo not accepted', description: `Choose a PNG, JPG, WebP or GIF image under ${MAX_LOGO_MB} MB.`, variant: 'destructive' });
       return;
     }
     setUploading(true);
@@ -144,7 +146,7 @@ const CompanySettings: React.FC = () => {
             </div>
             {canEdit && (
               <div className="flex gap-1">
-                <input ref={fileInput} type="file" accept="image/*" className="hidden" onChange={e => handleLogo(e.target.files?.[0])} />
+                <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" onChange={e => handleLogo(e.target.files?.[0])} />
                 <Button type="button" variant="outline" size="sm" disabled={uploading} onClick={() => fileInput.current?.click()}>
                   {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
                   <span className="ml-1">{logoUrl ? 'Change' : 'Upload'}</span>

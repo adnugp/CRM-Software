@@ -202,6 +202,21 @@ describe('workspace settings', () => {
     await assertFails(ws('clientA', 'wsA').update({ name: 'Nope' }));
   });
 
+  it('company settings are checked when saved', async () => {
+    const update = (data) => ws('admin', 'wsA').update(data);
+    const logo = 'https://firebasestorage.googleapis.com/v0/b/x.appspot.com/o/workspaces%2FwsA%2Fbranding%2Flogo.png?alt=media';
+    await assertSucceeds(update({ logoUrl: logo, brandColor: '#1E40AF', divisions: [{ id: 'd1', name: 'Civil' }] }));
+    await assertSucceeds(update({ logoUrl: '', brandColor: '' }));
+    await assertFails(update({ name: '' }));
+    await assertFails(update({ name: 'x'.repeat(101) }));
+    await assertFails(update({ name: 42 }));
+    await assertFails(update({ brandColor: 'red; background:url(x)' }));
+    await assertFails(update({ logoUrl: 'https://evil.example/logo.png' }));
+    await assertFails(update({ logoUrl: 'javascript:alert(1)' }));
+    await assertFails(update({ divisions: 'Civil' }));
+    await assertFails(update({ divisions: Array.from({ length: 51 }, (_, i) => ({ id: `d${i}`, name: `D${i}` })) }));
+  });
+
   it('billing details are readable by the company admin only', async () => {
     const billing = (uid, id = 'wsA') => ws(uid, id).collection('private').doc('billing');
     await assertSucceeds(billing('admin').get());
@@ -316,6 +331,12 @@ describe('user profiles', () => {
     await assertFails(db('admin').collection('users').doc('employee').update({ workspaceId: 'wsB' }));
     await assertFails(db('admin').collection('users').doc('employeeB').update({ role: 'manager' }));
     await assertFails(db('admin').collection('users').doc('employeeB').delete());
+  });
+
+  it("an admin changes only someone's role, never their email or name", async () => {
+    await assertFails(db('admin').collection('users').doc('employee').update({ email: 'someone@else.dev' }));
+    await assertFails(db('admin').collection('users').doc('employee').update({ name: 'Renamed by admin' }));
+    await assertFails(db('admin').collection('users').doc('employee').update({ role: 'manager', email: 'someone@else.dev' }));
   });
 
   it("an admin can't change their own role, so a company always keeps an admin", async () => {
@@ -455,6 +476,27 @@ describe('storage', () => {
     await assertFails(put('clientA', 'workspaces/wsA/documents/b.pdf', pdf, 'application/pdf'));
     await assertFails(put(null, 'workspaces/wsA/documents/c.pdf', pdf, 'application/pdf'));
     await assertFails(put('employee', 'documents/legacy.pdf', pdf, 'application/pdf'));
+  });
+
+  it('documents and task attachments accept only the allowed file types', async () => {
+    const types = {
+      'a.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'a.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'a.jpg': 'image/jpeg', 'a.png': 'image/png', 'a.mp4': 'video/mp4',
+    };
+    for (const [name, type] of Object.entries(types)) {
+      await assertSucceeds(put('employee', `workspaces/wsA/documents/${name}`, pdf, type));
+    }
+    for (const type of ['text/html', 'image/svg+xml', 'application/javascript', 'application/octet-stream']) {
+      await assertFails(put('employee', 'workspaces/wsA/documents/x', pdf, type));
+      await assertFails(put('employee', 'workspaces/wsA/task-attachments/x', pdf, type));
+    }
+  });
+
+  it('logos and profile pictures must be ordinary images (no SVG)', async () => {
+    await assertSucceeds(put('admin', 'workspaces/wsA/branding/logo.webp', png, 'image/webp'));
+    await assertFails(put('admin', 'workspaces/wsA/branding/logo.svg', png, 'image/svg+xml'));
+    await assertFails(put('clientA', 'avatars/clientA_3_me.svg', png, 'image/svg+xml'));
   });
 
   it('only staff of the workspace can read or list its documents', async () => {

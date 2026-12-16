@@ -42,7 +42,7 @@ const onboardingError = (code: string | undefined, deniedMessage: string): strin
     case 'auth/wrong-password':
       return 'This email already has an account. Sign in instead.';
     case 'auth/weak-password':
-      return 'Password should be at least 6 characters.';
+      return 'Password should be at least 8 characters.';
     case 'auth/invalid-email':
       return 'Please enter a valid email address.';
     case 'auth/too-many-requests':

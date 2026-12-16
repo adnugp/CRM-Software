@@ -160,6 +160,20 @@ service cloud.firestore {
     // A new trial company written together with its founder's admin profile
     // and its billing record. Trials run up to 60 days (TRIAL_DAYS in
     // src/config/plans.ts); the product owner can extend them.
+    // Company settings an admin saves: a sensible name, a logo stored in our
+    // own Storage, a hex colour, and a short list of divisions.
+    function validBranding(d) {
+      let logo = d.get('logoUrl', '');
+      let color = d.get('brandColor', '');
+      return d.name is string && d.name.size() > 0 && d.name.size() <= 100
+        && logo is string && logo.size() <= 1000
+        && (logo == ''
+            || logo.matches('https://firebasestorage[.]googleapis[.]com/v0/b/.*')
+            || logo.matches('http://(127[.]0[.]0[.]1|localhost):9199/v0/b/.*'))
+        && color is string && (color == '' || color.matches('#[0-9a-fA-F]{6}'))
+        && d.get('divisions', []) is list && d.get('divisions', []).size() <= 50;
+    }
+
     function validSignupWorkspace(ws, d) {
       return d.keys().hasOnly(['name', 'divisions', 'status', 'plan', 'staffLimit', 'staffCount',
                                'trialEndsAt', 'createdBy', 'createdAt'])
@@ -240,7 +254,7 @@ service cloud.firestore {
       allow update: if (isAdmin()
           && resource.data.workspaceId == myWs()
           && request.resource.data.workspaceId == resource.data.workspaceId
-          && !changed().hasAny(['inviteId'])
+          && changed().hasOnly(['role'])
           && validRole(request.resource.data.role)
           && isStaffRole(request.resource.data.role) == isStaffRole(resource.data.role)
           // An admin can't change their own role, so a company keeps an admin.
@@ -338,7 +352,8 @@ service cloud.firestore {
       allow update: if
         // Company admins: branding and divisions.
         (isAdmin() && canWrite(ws)
-          && changed().hasOnly(['name', 'logoUrl', 'brandColor', 'divisions']))
+          && changed().hasOnly(['name', 'logoUrl', 'brandColor', 'divisions'])
+          && validBranding(request.resource.data))
         // Super admin: plan and status only.
         || (isOwner()
           && changed().hasOnly(['status', 'plan', 'staffLimit', 'trialEndsAt'])

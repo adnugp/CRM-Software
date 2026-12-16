@@ -11,6 +11,9 @@ import { takeReturnPath } from '@/lib/return-path';
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_LOGIN_ATTEMPTS = 5;
 const LOCKOUT_DURATION_MS = 15 * 60 * 1000;
+// This lockout is a convenience on this device; the real protection against
+// password guessing is Firebase's own server-side limit (auth/too-many-requests).
+const WRONG_PASSWORD_CODES = ['auth/wrong-password', 'auth/invalid-credential', 'auth/user-not-found', 'auth/invalid-email'];
 
 /** The sign-in form (with lockout and "forgot password"), shown on the home page. */
 const SignInCard: React.FC = () => {
@@ -60,6 +63,8 @@ const SignInCard: React.FC = () => {
         return 'Too many login attempts. Account temporarily locked. Please try again later.';
       case 'auth/user-disabled':
         return 'This account has been disabled. Contact your administrator.';
+      case 'auth/network-request-failed':
+        return 'No connection. Check your internet and try again.';
       default:
         return 'Invalid email or password. Please try again.';
     }
@@ -88,6 +93,10 @@ const SignInCard: React.FC = () => {
       localStorage.removeItem('loginFailedAttempts');
       localStorage.removeItem('loginLockoutUntil');
       navigate(takeReturnPath(sessionStorage));
+    } else if (!WRONG_PASSWORD_CODES.includes(result.errorCode || '')) {
+      // A lost connection or Firebase's own limit isn't a wrong password, so it
+      // doesn't count towards the lockout.
+      setError(getFirebaseErrorMessage(result.errorCode || 'auth/unknown'));
     } else {
       const newAttempts = failedAttempts + 1;
       setFailedAttempts(newAttempts);

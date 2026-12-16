@@ -28,7 +28,7 @@ const schema = z.object({
   companyName: z.string().trim().min(2, 'Enter your company name').max(100, 'Keep it under 100 characters'),
   name: z.string().trim().min(2, 'Enter your name'),
   email: z.string().trim().email('Enter a valid email address'),
-  password: z.string().min(6, 'Use at least 6 characters'),
+  password: z.string().min(8, 'Use at least 8 characters'),
   confirm: z.string(),
   cardName: z.string(),
   cardNumber: z.string(),
