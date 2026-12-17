@@ -663,7 +663,8 @@ const ProjectManagement: React.FC = () => {
             </div>
 
             <Tabs defaultValue="overview" className="space-y-4" onValueChange={setActiveTab}>
-                <TabsList className="bg-muted/50 p-1">
+                {/* On a narrow screen the tabs scroll sideways instead of widening the page. */}
+                <TabsList className="max-w-full justify-start overflow-x-auto bg-muted/50 p-1 [&>*]:shrink-0">
                     <TabsTrigger value="overview" className="data-[state=active]:bg-background">Overview</TabsTrigger>
                     {isClient && (
                         <TabsTrigger value="milestones" className="data-[state=active]:bg-background">Project Milestones</TabsTrigger>
