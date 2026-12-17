@@ -13,6 +13,9 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   /** Shown as an Edit button for staff who can edit. */
   onEdit?: (tender: Tender) => void;
+  /** Phone app only: its list has no row buttons, so these live here. */
+  onDocuments?: (tender: Tender) => void;
+  onDelete?: (tender: Tender) => void;
 }
 
 const DASH = '—';
@@ -24,7 +27,7 @@ const Field: React.FC<{ label: string; children: React.ReactNode; wide?: boolean
   </div>
 );
 
-const TenderDetailsDialog: React.FC<Props> = ({ tender, onOpenChange, onEdit }) => {
+const TenderDetailsDialog: React.FC<Props> = ({ tender, onOpenChange, onEdit, onDocuments, onDelete }) => {
   const today = todayIso();
   const value = (text?: string | null) => (text && String(text).trim() ? text : DASH);
   const alert = tender ? closingAlert(tender.deadline, today) : '';
@@ -68,6 +71,16 @@ const TenderDetailsDialog: React.FC<Props> = ({ tender, onOpenChange, onEdit }) 
           </dl>
         )}
         <DialogFooter>
+          {tender && onDelete && (
+            <Button variant="outline" className="text-destructive hover:text-destructive" onClick={() => onDelete(tender)}>
+              Delete
+            </Button>
+          )}
+          {tender && onDocuments && (
+            <Button variant="outline" onClick={() => onDocuments(tender)}>
+              Documents
+            </Button>
+          )}
           {tender && onEdit && (
             <Button variant="outline" onClick={() => onEdit(tender)}>
               <Pencil className="mr-2 h-4 w-4" /> Edit

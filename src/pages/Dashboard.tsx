@@ -16,6 +16,8 @@ import { closingUrgency, URGENCY_LABELS } from '@/lib/tender-list';
 import { daysUntil, todayIso } from '@/lib/tender-register';
 import { showDate } from '@/lib/dates';
 import { Link } from 'react-router-dom';
+import AppHome from '@/components/app/AppHome';
+import { useAppMode } from '@/hooks/use-app-mode';
 
 const LoadingSkeleton = () => (
   <div className="h-28 rounded-xl border bg-card p-6 shadow-card animate-pulse">
@@ -27,6 +29,7 @@ const LoadingSkeleton = () => (
 const Dashboard: React.FC = () => {
   const { user } = useAuth();
   const { projects, tenders, payments, stats, loading } = useData();
+  const appMode = useAppMode();
 
   const isClient = user?.role === 'client';
   const isAdmin = user?.role === 'admin';
@@ -68,6 +71,15 @@ const Dashboard: React.FC = () => {
     .sort((a, b) => a.days - b.days)
     .slice(0, 5);
   const isLoading = loading.projects;
+
+  // The installed phone app's Home for staff; the website keeps the dashboard below.
+  if (appMode && !isClient) {
+    return (
+      <MainLayout>
+        <AppHome />
+      </MainLayout>
+    );
+  }
 
   return (
     <MainLayout>

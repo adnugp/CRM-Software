@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { isAppMode } from '@/hooks/use-app-mode';
 import { useLocation } from 'react-router-dom';
 import { HelpCircle } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -39,7 +40,8 @@ const PageHelp: React.FC = () => {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    if (topic && !read(offKey(uid)) && !read(seenKey(uid, topic.id))) setOpen(true);
+    // The phone app never opens guides by themselves: they cover the whole screen.
+    if (topic && !isAppMode() && !read(offKey(uid)) && !read(seenKey(uid, topic.id))) setOpen(true);
   }, [topic, uid]);
 
   if (!topic) return null;

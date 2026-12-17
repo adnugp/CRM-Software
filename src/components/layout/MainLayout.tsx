@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import Sidebar from './Sidebar';
+import AppShell from './AppShell';
+import { useAppMode } from '@/hooks/use-app-mode';
 import AnnouncementBanner from '@/components/ui/AnnouncementBanner';
 import ReadOnlyBanner from '@/components/subscription/ReadOnlyBanner';
 import { PRODUCT_NAME } from '@/config/product';
@@ -24,6 +26,7 @@ const noticeDismissed = () => {
 
 const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
   const { isAuthenticated } = useAuth();
+  const appMode = useAppMode();
   const [showAnnouncement, setShowAnnouncement] = useState(() => !noticeDismissed());
   const dismissAnnouncement = () => {
     setShowAnnouncement(false);
@@ -38,6 +41,9 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
+
+  // The installed phone app has its own frame (bottom tabs); the website keeps this one.
+  if (appMode) return <AppShell>{children}</AppShell>;
 
   return (
     <div className="min-h-screen bg-background flex overflow-hidden">

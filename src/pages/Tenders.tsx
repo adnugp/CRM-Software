@@ -15,6 +15,9 @@ import MainLayout from '@/components/layout/MainLayout';
 import PageHeader from '@/components/ui/PageHeader';
 import StatusBadge from '@/components/ui/StatusBadge';
 import FilterDropdown from '@/components/ui/FilterDropdown';
+import AppTenderList from '@/components/app/AppTenderList';
+import { useAppMode } from '@/hooks/use-app-mode';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import SearchInput from '@/components/ui/SearchInput';
 import DeleteConfirmDialog from '@/components/ui/DeleteConfirmDialog';
 import MultiDocumentUpload from '@/components/ui/MultiDocumentUpload';
@@ -87,6 +90,8 @@ const Tenders: React.FC = () => {
   const [documentDialogOpen, setDocumentDialogOpen] = useState(false);
   const [selectedTenderForDoc, setSelectedTenderForDoc] = useState<Tender | null>(null);
   const [detailTender, setDetailTender] = useState<Tender | null>(null);
+  const appMode = useAppMode();
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
 
   // Links in tender emails open /tenders?tender={id}: show that tender's details.
@@ -272,6 +277,89 @@ const Tenders: React.FC = () => {
     await changeRecordList<DocumentFile>('tenders', r.id, 'documents', current => removeDocument(current.length ? current : docsOfTender(r), doc.data));
   };
 
+  // Shared by both layouts: the website shows them in rows, the phone app in its Filters panel.
+  const filterDropdowns = (
+    <>
+          <FilterDropdown
+            label="Entity"
+            value={companyFilter}
+            onChange={setCompanyFilter}
+            options={companyOptions}
+            placeholder="All Entities"
+          />
+          {divisions.length > 0 && (
+            <FilterDropdown
+              label="Division"
+              value={divisionFilter}
+              onChange={setDivisionFilter}
+              options={divisionOptions}
+              placeholder="All Divisions"
+            />
+          )}
+          <FilterDropdown
+            label="Status"
+            value={statusFilter}
+            onChange={setStatusFilter}
+            options={statusOptions}
+            placeholder="All Statuses"
+          />
+          <FilterDropdown
+            label="Assignee"
+            value={assigneeFilter}
+            onChange={setAssigneeFilter}
+            options={staffAssigneeOptions}
+            placeholder="All Assignees"
+          />
+          <FilterDropdown
+            label="Priority"
+            value={priorityFilter}
+            onChange={setPriorityFilter}
+            options={priorityOptions}
+            placeholder="All Priorities"
+          />
+          <FilterDropdown
+            label="Platform"
+            value={platformFilter}
+            onChange={setPlatformFilter}
+            options={platformOptions}
+            placeholder="All Platforms"
+          />
+          <FilterDropdown
+            label="Payment"
+            value={paymentFilter}
+            onChange={setPaymentFilter}
+            options={paymentOptions}
+            placeholder="All Payments"
+          />
+          <FilterDropdown
+            label="Closing"
+            value={closingFilter}
+            onChange={setClosingFilter}
+            options={closingOptions}
+            placeholder="Any Closing"
+            className="w-[200px]"
+          />
+    </>
+  );
+  const dateRange = (
+    <>
+          <Select value={dateField} onValueChange={v => setDateField(v as 'deadline' | 'openingDate')}>
+            <SelectTrigger className="h-10 w-[160px] bg-card" aria-label="Date to filter by"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="deadline">Closing date</SelectItem>
+              <SelectItem value="openingDate">Opening date</SelectItem>
+            </SelectContent>
+          </Select>
+          <span className="text-sm text-muted-foreground">from</span>
+          <Input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="h-10 w-[160px] bg-card" aria-label="From date" />
+          <span className="text-sm text-muted-foreground">to</span>
+          <Input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="h-10 w-[160px] bg-card" aria-label="To date" />
+    </>
+  );
+  // How many filters are set, shown on the phone app's Filters button (search not counted).
+  const filterCount = [companyFilter, divisionFilter, statusFilter, assigneeFilter, priorityFilter, platformFilter, paymentFilter, closingFilter]
+    .filter(v => v !== 'all').length + (dateFrom || dateTo ? 1 : 0);
+
   return (
     <MainLayout>
       <PageHeader
@@ -289,6 +377,47 @@ const Tenders: React.FC = () => {
         )}
       />
 
+      {appMode ? (
+        <>
+          {/* Phone app: search, then every filter folded into one panel. */}
+          <div className="mb-3 flex gap-2">
+            <SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="Search tenders..." className="min-w-0 flex-1" />
+            <Button variant="outline" className="h-10 shrink-0" onClick={() => setFiltersOpen(true)} aria-haspopup="dialog">
+              Filters{filterCount > 0 && <span className="ml-1.5 rounded-full bg-primary px-1.5 text-xs text-primary-foreground">{filterCount}</span>}
+            </Button>
+          </div>
+          <p className="mb-3 text-sm text-muted-foreground">
+            {filteredTenders.length} of {tenders.length} tender{tenders.length === 1 ? '' : 's'}
+          </p>
+          {filteredTenders.length === 0 ? (
+            <div className="rounded-xl border bg-card p-8 text-center text-muted-foreground">
+              {loadErrors.tenders ? <LoadError what="tenders" /> : 'No tenders match your search and filters.'}
+            </div>
+          ) : (
+            <AppTenderList tenders={filteredTenders} today={today} onOpen={setDetailTender} />
+          )}
+          <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
+            <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-2xl pb-[calc(1rem+env(safe-area-inset-bottom))]">
+              <SheetHeader className="text-left">
+                <SheetTitle>Filters</SheetTitle>
+              </SheetHeader>
+              <div className="mt-4 grid gap-3 [&>*]:!w-full">
+                {filterDropdowns}
+              </div>
+              <div className="mt-4 grid grid-cols-[2.5rem_1fr] items-center gap-2 [&_button[role=combobox]]:col-span-2 [&_button[role=combobox]]:!w-full [&_input]:!w-full">
+                {dateRange}
+              </div>
+              <div className="mt-6 flex gap-2">
+                <Button variant="outline" className="h-12 flex-1" onClick={clearFilters} disabled={!filtersSet}>Clear filters</Button>
+                <Button className="h-12 flex-1" onClick={() => setFiltersOpen(false)}>
+                  Show {filteredTenders.length} tender{filteredTenders.length === 1 ? '' : 's'}
+                </Button>
+              </div>
+            </SheetContent>
+          </Sheet>
+        </>
+      ) : (
+        <>
       {/* Search and Filters - Aligned in same row */}
       <div className="flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-center gap-3 mb-6 animate-fade-in">
         <SearchInput
@@ -297,80 +426,12 @@ const Tenders: React.FC = () => {
           placeholder="Search tenders..."
           className="w-full sm:w-64"
         />
-        <FilterDropdown
-          label="Entity"
-          value={companyFilter}
-          onChange={setCompanyFilter}
-          options={companyOptions}
-          placeholder="All Entities"
-        />
-        {divisions.length > 0 && (
-          <FilterDropdown
-            label="Division"
-            value={divisionFilter}
-            onChange={setDivisionFilter}
-            options={divisionOptions}
-            placeholder="All Divisions"
-          />
-        )}
-        <FilterDropdown
-          label="Status"
-          value={statusFilter}
-          onChange={setStatusFilter}
-          options={statusOptions}
-          placeholder="All Statuses"
-        />
-        <FilterDropdown
-          label="Assignee"
-          value={assigneeFilter}
-          onChange={setAssigneeFilter}
-          options={staffAssigneeOptions}
-          placeholder="All Assignees"
-        />
-        <FilterDropdown
-          label="Priority"
-          value={priorityFilter}
-          onChange={setPriorityFilter}
-          options={priorityOptions}
-          placeholder="All Priorities"
-        />
-        <FilterDropdown
-          label="Platform"
-          value={platformFilter}
-          onChange={setPlatformFilter}
-          options={platformOptions}
-          placeholder="All Platforms"
-        />
-        <FilterDropdown
-          label="Payment"
-          value={paymentFilter}
-          onChange={setPaymentFilter}
-          options={paymentOptions}
-          placeholder="All Payments"
-        />
-        <FilterDropdown
-          label="Closing"
-          value={closingFilter}
-          onChange={setClosingFilter}
-          options={closingOptions}
-          placeholder="Any Closing"
-          className="w-[200px]"
-        />
+        {filterDropdowns}
       </div>
 
       {/* Date range */}
       <div className="flex flex-wrap items-center gap-2 -mt-3 mb-6 animate-fade-in">
-        <Select value={dateField} onValueChange={v => setDateField(v as 'deadline' | 'openingDate')}>
-          <SelectTrigger className="h-10 w-[160px] bg-card" aria-label="Date to filter by"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="deadline">Closing date</SelectItem>
-            <SelectItem value="openingDate">Opening date</SelectItem>
-          </SelectContent>
-        </Select>
-        <span className="text-sm text-muted-foreground">from</span>
-        <Input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="h-10 w-[160px] bg-card" aria-label="From date" />
-        <span className="text-sm text-muted-foreground">to</span>
-        <Input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="h-10 w-[160px] bg-card" aria-label="To date" />
+        {dateRange}
         {filtersSet && (
           <Button variant="ghost" size="sm" onClick={clearFilters} className="h-10">
             <X className="mr-1 h-4 w-4" />
@@ -578,6 +639,8 @@ const Tenders: React.FC = () => {
           </div>
         )}
       </div>
+        </>
+      )}
 
       <TenderForm
         open={formOpen}
@@ -592,6 +655,8 @@ const Tenders: React.FC = () => {
         tender={detailTender}
         onOpenChange={open => !open && setDetailTender(null)}
         onEdit={canEdit ? t => { setDetailTender(null); handleEdit(t); } : undefined}
+        onDocuments={appMode && detailTender && (canEdit || docsOfTender(detailTender).length > 0) ? t => { setDetailTender(null); handleOpenDocumentDialog(t); } : undefined}
+        onDelete={appMode && canEdit ? t => { setDetailTender(null); handleDelete(t); } : undefined}
       />
 
       <DeleteConfirmDialog

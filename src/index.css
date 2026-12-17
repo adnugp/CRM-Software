@@ -128,6 +128,30 @@
   }
 }
 
+/* ---- Installed phone app only (html.app-mode, see src/hooks/use-app-mode.ts) ----
+   The website never gets this class, so none of it changes the website. */
+@layer base {
+  .app-mode:not(.dark) {
+    --background: 90 9% 96%;      /* paper */
+    --foreground: 144 21% 11%;    /* ink */
+    --card-foreground: 144 21% 11%;
+    --muted-foreground: 144 8% 33%;
+    --border: 105 9% 86%;
+  }
+
+  .app-mode body {
+    font-family: 'Barlow', system-ui, sans-serif;
+    font-size: 16px;
+  }
+
+  .app-mode h1,
+  .app-mode h2,
+  .app-mode .app-cond {
+    font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+    letter-spacing: 0.005em;
+  }
+}
+
 @layer utilities {
   .gradient-primary {
     background: var(--gradient-primary);

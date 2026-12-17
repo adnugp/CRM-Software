@@ -1,5 +1,7 @@
 import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
+import { OPEN_ASSISTANT_EVENT } from '@/lib/app-mode';
+import { useAppMode } from '@/hooks/use-app-mode';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Card } from '@/components/ui/card';
@@ -444,6 +446,7 @@ const AIChatbotWidget: React.FC = () => {
   const sales = useSales();
   const { divisions } = useWorkspace();
 
+  const appMode = useAppMode();
   const [chatState, setChatState] = useState<ChatState>({
     isOpen: false,
     isMinimized: false,
@@ -589,6 +592,13 @@ const AIChatbotWidget: React.FC = () => {
       }
     }
   }, [chatState.isOpen, chatState.isMinimized, chatState.showWelcomeMessage, chatState.messages.length]);
+
+  // The phone app has no floating button: its More menu asks the assistant to open.
+  useEffect(() => {
+    const open = () => setChatState(prev => ({ ...prev, isOpen: true, isMinimized: false }));
+    window.addEventListener(OPEN_ASSISTANT_EVENT, open);
+    return () => window.removeEventListener(OPEN_ASSISTANT_EVENT, open);
+  }, []);
 
   // Toggle chat widget with smooth transitions
   const toggleChat = () => {
@@ -1019,6 +1029,7 @@ const AIChatbotWidget: React.FC = () => {
 
   // If chat is closed and not animating exit, show only button
   if (!chatState.isOpen) {
+    if (appMode) return null;
     return (
       <div className="fixed bottom-4 right-4 z-50">
         <div
