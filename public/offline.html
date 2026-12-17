@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#16a34a" />
+  <title>ProjectDesk · Offline</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; font-family: system-ui, sans-serif; background: #f8fafc; color: #0f172a; }
+    main { max-width: 22rem; padding: 2rem; text-align: center; }
+    h1 { font-size: 1.25rem; margin: 1rem 0 .5rem; }
+    p { color: #475569; line-height: 1.5; margin: 0 0 1.5rem; }
+    button { background: #16a34a; color: #fff; border: 0; border-radius: .5rem; padding: .75rem 1.5rem; font-size: 1rem; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <main>
+    <svg width="64" height="64" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#16a34a"/><path d="M9 10h14M9 16h10M9 22h6" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><circle cx="22.5" cy="21.5" r="3" fill="#fff"/></svg>
+    <h1>You're offline</h1>
+    <p>ProjectDesk needs an internet connection. Check your Wi-Fi or mobile data, then try again.</p>
+    <button onclick="location.reload()">Try again</button>
+  </main>
+</body>
+</html>
