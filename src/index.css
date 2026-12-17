@@ -144,6 +144,38 @@
     font-size: 16px;
   }
 
+  /* Pop-ups (forms, confirmations) become full-width panels that slide up
+     from the bottom, within reach of a thumb. */
+  .app-mode .app-dialog {
+    left: 0 !important;
+    right: 0 !important;
+    top: auto !important;
+    bottom: 0 !important;
+    --tw-translate-x: 0 !important;
+    --tw-translate-y: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    max-height: 92dvh !important;
+    overflow-y: auto;
+    border-width: 1px 0 0 0;
+    border-radius: 1rem 1rem 0 0 !important;
+    padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)) !important;
+    --tw-enter-translate-x: 0 !important;
+    --tw-exit-translate-x: 0 !important;
+    --tw-enter-translate-y: 100% !important;
+    --tw-exit-translate-y: 100% !important;
+    --tw-enter-scale: 1 !important;
+    --tw-exit-scale: 1 !important;
+  }
+
+  /* 16px text in form fields, so iPhones don't zoom in when one is tapped. */
+  .app-mode input,
+  .app-mode textarea,
+  .app-mode select,
+  .app-mode button[role='combobox'] {
+    font-size: 16px;
+  }
+
   /* A row of tabs wider than the phone scrolls sideways instead of widening
      the page (which would push the bell and the tab bar off screen). */
   .app-mode main [role='tablist'] {

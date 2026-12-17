@@ -1,4 +1,7 @@
 import React, { useState } from 'react';
+import AppRows from '@/components/app/AppRows';
+import { AppActionSheet, AppFilterSheet, AppSearchBar } from '@/components/app/AppListParts';
+import { useAppMode } from '@/hooks/use-app-mode';
 import { safeFileUrl } from '@/lib/safe-url';
 import LoadError from '@/components/ui/LoadError';
 import MainLayout from '@/components/layout/MainLayout';
@@ -26,6 +29,9 @@ const Files: React.FC = () => {
   const { user } = useAuth();
   const { files: filesList, loading, addFile, updateFile, deleteFile: deleteFileFromContext, changeRecordList, loadErrors } = useData();
   const [searchQuery, setSearchQuery] = useState('');
+  const appMode = useAppMode();
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [openFile, setOpenFile] = useState<FileRecord | null>(null);
   const [divisionFilter, setDivisionFilter] = useState('');
   const [isUploadDialogOpen, setIsUploadDialogOpen] = useState(false);
   const [deleteFile, setDeleteFile] = useState<FileRecord | null>(null);
@@ -172,6 +178,8 @@ const Files: React.FC = () => {
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
   };
 
+  const docsOf = (file: FileRecord) => (file.documents?.length ? file.documents : file.document ? [file.document] : []);
+
   return (
     <MainLayout>
       <PageHeader
@@ -187,6 +195,54 @@ const Files: React.FC = () => {
         }
       />
 
+      {appMode ? (
+        <>
+          <AppSearchBar
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Search files..."
+            filterCount={divisionFilter && divisionFilter !== 'all' ? 1 : 0}
+            onOpenFilters={divisions.length > 0 ? () => setFiltersOpen(true) : undefined}
+          />
+          <AppRows
+            empty={loadErrors.files ? <LoadError what="files" /> : 'No files found.'}
+            items={filteredFiles.map(file => {
+              const docs = docsOf(file);
+              return {
+                key: file.id,
+                title: file.name,
+                lines: [
+                  `${docs.length} file${docs.length === 1 ? '' : 's'}, ${formatFileSize(docs.reduce((sum, d) => sum + d.size, 0))}`,
+                  [file.uploadedAt, file.uploadedBy].filter(Boolean).join(', '),
+                ],
+                onClick: () => setOpenFile(file),
+              };
+            })}
+          />
+          {divisions.length > 0 && (
+            <AppFilterSheet
+              open={filtersOpen}
+              onOpenChange={setFiltersOpen}
+              dropdowns={<FilterDropdown label="Division" value={divisionFilter} onChange={setDivisionFilter} options={divisionOptions} placeholder="All Divisions" />}
+              canClear={!!divisionFilter && divisionFilter !== 'all'}
+              onClear={() => setDivisionFilter('')}
+              showLabel={`Show ${filteredFiles.length} file${filteredFiles.length === 1 ? '' : 's'}`}
+            />
+          )}
+          <AppActionSheet
+            open={!!openFile}
+            onOpenChange={open => !open && setOpenFile(null)}
+            title={openFile?.name ?? ''}
+            subtitle={openFile ? [openFile.uploadedAt, openFile.uploadedBy].filter(Boolean).join(', ') : undefined}
+            actions={openFile ? [
+              { label: 'View documents', onSelect: () => handleOpenDocumentDialog(openFile) },
+              ...(docsOf(openFile).length > 0 ? [{ label: 'Download all', onSelect: () => handleDownloadAll(openFile) }] : []),
+              ...(canEdit ? [{ label: 'Delete', onSelect: () => setDeleteFile(openFile), destructive: true }] : []),
+            ] : []}
+          />
+        </>
+      ) : (
+        <>
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-4 mb-6">
         <SearchInput
@@ -300,6 +356,8 @@ const Files: React.FC = () => {
           </TableBody>
         </Table>
       </div>
+        </>
+      )}
 
       {/* Upload Dialog */}
       <Dialog open={isUploadDialogOpen} onOpenChange={setIsUploadDialogOpen}>

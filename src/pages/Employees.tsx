@@ -1,4 +1,7 @@
 import React, { useState, useMemo } from 'react';
+import AppRows from '@/components/app/AppRows';
+import { AppActionSheet, AppSearchBar } from '@/components/app/AppListParts';
+import { useAppMode } from '@/hooks/use-app-mode';
 import { showDate } from '@/lib/dates';
 import LoadError from '@/components/ui/LoadError';
 import { Phone, Calendar, Briefcase, UserCheck, UserPlus, Pencil, Trash2, Eye, Mail, Building } from 'lucide-react';
@@ -29,6 +32,8 @@ const Employees: React.FC = () => {
   const [employeeToDelete, setEmployeeToDelete] = useState<Employee | null>(null);
   const [detailEmployee, setDetailEmployee] = useState<Employee | null>(null);
   const [inviting, setInviting] = useState<Employee | null>(null);
+  const appMode = useAppMode();
+  const [actionsFor, setActionsFor] = useState<Employee | null>(null);
   const { access } = useWorkspace();
 
   // Hooks must run on every render, so compute before any early return.
@@ -176,6 +181,34 @@ const Employees: React.FC = () => {
         </div>
       </div>
 
+      {appMode ? (
+        <>
+          <AppSearchBar value={searchQuery} onChange={setSearchQuery} placeholder="Search employees..." />
+          <AppRows
+            empty={loadErrors.employees ? <LoadError what="employees" /> : 'No employees match your search.'}
+            items={filteredEmployees.map(employee => ({
+              key: employee.id,
+              title: employee.name,
+              lines: [[employee.position, employee.department].filter(Boolean).join(', '), <StatusBadge status={employee.status} variant="employee" />],
+              onClick: () => setActionsFor(employee),
+            }))}
+          />
+          <AppActionSheet
+            open={!!actionsFor}
+            onOpenChange={open => !open && setActionsFor(null)}
+            title={actionsFor?.name ?? ''}
+            subtitle={actionsFor?.email}
+            actions={actionsFor ? [
+              { label: 'Details', onSelect: () => setDetailEmployee(actionsFor) },
+              { label: 'Edit', onSelect: () => handleEdit(actionsFor) },
+              ...(canInvite(actionsFor) ? [{ label: 'Invite to sign in', onSelect: () => setInviting(actionsFor) }] : []),
+              // Someone with a login is removed in Settings → Team instead.
+              ...(actionsFor.userId && allUsers.some(u => u.id === actionsFor.id) ? [] : [{ label: 'Delete', onSelect: () => handleDelete(actionsFor), destructive: true }]),
+            ] : []}
+          />
+        </>
+      ) : (
+        <>
       {/* Search - Single row */}
       <div className="flex items-center gap-3 mb-6">
         <SearchInput
@@ -270,6 +303,8 @@ const Employees: React.FC = () => {
           </div>
         )}
       </div>
+        </>
+      )}
 
       <InviteEmployeeDialog employee={inviting} onOpenChange={open => !open && setInviting(null)} />
 

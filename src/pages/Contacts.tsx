@@ -8,12 +8,15 @@ import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useSales } from '@/contexts/SalesContext';
 import { ContactForm } from '@/components/companies/ContactForm';
+import AppRows from '@/components/app/AppRows';
+import { useAppMode } from '@/hooks/use-app-mode';
 
 const Contacts: React.FC = () => {
   const { contacts, companies, loading } = useSales();
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [formOpen, setFormOpen] = useState(false);
+  const appMode = useAppMode();
 
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -29,6 +32,17 @@ const Contacts: React.FC = () => {
       <PageHeader title="Contacts" description="The people you deal with."
         action={<Button onClick={() => setFormOpen(true)}><Plus className="mr-2 h-4 w-4" />New contact</Button>} />
       <SearchInput value={search} onChange={setSearch} placeholder="Search contacts..." className="mb-4 w-full sm:w-72" />
+      {appMode ? (
+        <AppRows
+          empty={loading ? 'Loading…' : contacts.length ? 'No contacts match.' : 'No contacts yet.'}
+          items={loading ? [] : rows.map(({ contact, company }) => ({
+            key: contact.id,
+            title: contact.name,
+            lines: [[contact.jobTitle, company].filter(Boolean).join(', '), contact.phone || contact.email || ''],
+            to: `/contacts/${contact.id}`,
+          }))}
+        />
+      ) : (
       <div className="overflow-x-auto rounded-xl border bg-card">
         <Table>
           <TableHeader>
@@ -57,6 +71,7 @@ const Contacts: React.FC = () => {
           </TableBody>
         </Table>
       </div>
+      )}
       <ContactForm open={formOpen} onOpenChange={setFormOpen} />
     </MainLayout>
   );

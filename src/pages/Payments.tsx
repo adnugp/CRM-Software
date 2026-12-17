@@ -1,4 +1,7 @@
 import React, { useState } from 'react';
+import AppRows from '@/components/app/AppRows';
+import { AppActionSheet } from '@/components/app/AppListParts';
+import { useAppMode } from '@/hooks/use-app-mode';
 import { showDate } from '@/lib/dates';
 import LoadError from '@/components/ui/LoadError';
 import { CreditCard, Calendar, Building, DollarSign, RefreshCw, AlertCircle, CheckCircle, Plus, Pencil, XCircle } from 'lucide-react';
@@ -58,6 +61,9 @@ const Payments: React.FC = () => {
   const [subToCancel, setSubToCancel] = useState<Subscription | null>(null);
   const [operationError, setOperationError] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
+  const appMode = useAppMode();
+  const [openPayment, setOpenPayment] = useState<Payment | null>(null);
+  const [openSubscription, setOpenSubscription] = useState<Subscription | null>(null);
 
   const isAdmin = user?.role === 'admin';
   const isManager = user?.role === 'manager';
@@ -278,6 +284,18 @@ const Payments: React.FC = () => {
               </Button>
             )}
           </div>
+          {appMode ? (
+            <AppRows
+              empty="No payments yet."
+              items={payments.map(payment => ({
+                key: payment.id,
+                title: payment.description,
+                lines: [payment.company, <span className="flex items-center gap-2">Due {showDate(payment.dueDate)} <StatusBadge status={payment.status} variant="payment" /></span>],
+                trailing: formatCurrency(payment.amount),
+                onClick: canEdit ? () => setOpenPayment(payment) : undefined,
+              }))}
+            />
+          ) : (
           <div className="rounded-xl border bg-card shadow-card overflow-hidden">
             <Table>
               <TableHeader>
@@ -344,6 +362,7 @@ const Payments: React.FC = () => {
               </TableBody>
             </Table>
           </div>
+          )}
         </TabsContent>
 
         <TabsContent value="subscriptions">
@@ -355,6 +374,18 @@ const Payments: React.FC = () => {
               </Button>
             )}
           </div>
+          {appMode ? (
+            <AppRows
+              empty="No subscriptions yet."
+              items={subscriptions.map(subscription => ({
+                key: subscription.id,
+                title: subscription.name,
+                lines: [subscription.provider, <span className="flex items-center gap-2 capitalize">{subscription.billingCycle}, next {showDate(subscription.nextBillingDate)} <StatusBadge status={subscription.status} variant="subscription" /></span>],
+                trailing: formatCurrency(subscription.amount),
+                onClick: canEdit ? () => setOpenSubscription(subscription) : undefined,
+              }))}
+            />
+          ) : (
           <div className="rounded-xl border bg-card shadow-card overflow-hidden">
             <Table>
               <TableHeader>
@@ -429,8 +460,30 @@ const Payments: React.FC = () => {
               </TableBody>
             </Table>
           </div>
+          )}
         </TabsContent>
       </Tabs>
+
+      <AppActionSheet
+        open={!!openPayment}
+        onOpenChange={open => !open && setOpenPayment(null)}
+        title={openPayment?.description ?? ''}
+        subtitle={openPayment ? `${openPayment.company}, ${formatCurrency(openPayment.amount)}` : undefined}
+        actions={openPayment ? [
+          ...(openPayment.status !== 'paid' ? [{ label: 'Mark paid', onSelect: () => handleMarkPaid(openPayment) }] : []),
+          { label: 'Edit', onSelect: () => handleEditPayment(openPayment) },
+        ] : []}
+      />
+      <AppActionSheet
+        open={!!openSubscription}
+        onOpenChange={open => !open && setOpenSubscription(null)}
+        title={openSubscription?.name ?? ''}
+        subtitle={openSubscription ? `${openSubscription.provider}, ${formatCurrency(openSubscription.amount)}` : undefined}
+        actions={openSubscription ? [
+          { label: 'Edit', onSelect: () => handleEditSubscription(openSubscription) },
+          ...(openSubscription.status === 'active' ? [{ label: 'Cancel subscription', onSelect: () => { setSubToCancel(openSubscription); setCancelSubDialogOpen(true); }, destructive: true }] : []),
+        ] : []}
+      />
 
       <PaymentConfirmDialog
         open={confirmDialogOpen}

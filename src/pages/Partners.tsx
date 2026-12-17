@@ -1,4 +1,6 @@
 import React, { useState, useMemo } from 'react';
+import { AppCount, AppFilterSheet, AppSearchBar } from '@/components/app/AppListParts';
+import { useAppMode } from '@/hooks/use-app-mode';
 import LoadError from '@/components/ui/LoadError';
 import { Mail, Phone, Building, Calendar, Pencil, Trash2, Tags, Upload, Wrench, ArrowUp, ArrowDown, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -35,6 +37,8 @@ const toOptions = (values: string[]) => values.map(v => ({ value: v, label: v })
 const Partners: React.FC = () => {
   const { partners: partnersList, addPartner, updatePartner, deletePartner, loadErrors } = useData();
   const [searchQuery, setSearchQuery] = useState('');
+  const appMode = useAppMode();
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [typeFilter, setTypeFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
@@ -142,6 +146,51 @@ const Partners: React.FC = () => {
     setFormOpen(true);
   };
 
+  // Shared by both layouts: the website shows them in a row, the phone app in its Filters panel.
+  const filterDropdowns = (
+    <>
+          <FilterDropdown
+            label="Partnership Type"
+            value={typeFilter}
+            onChange={setTypeFilter}
+            options={partnershipTypes}
+            placeholder="All Types"
+          />
+          <FilterDropdown
+            label="Status"
+            value={statusFilter}
+            onChange={setStatusFilter}
+            options={STATUS_OPTIONS}
+            placeholder="All Statuses"
+          />
+          {categoryOptions.length > 0 && (
+            <FilterDropdown
+              label="Category"
+              value={categoryFilter}
+              onChange={setCategoryFilter}
+              options={categoryOptions}
+              placeholder="All Categories"
+            />
+          )}
+          <FilterDropdown
+            label="Service"
+            value={serviceFilter}
+            onChange={setServiceFilter}
+            options={serviceOptions}
+            placeholder="All Services"
+          />
+          <FilterDropdown
+            label="License"
+            value={licenseFilter}
+            onChange={setLicenseFilter}
+            options={licenseOptions}
+            placeholder="All Licenses"
+          />
+    </>
+  );
+  const filterCount = [typeFilter, statusFilter, categoryFilter, serviceFilter, licenseFilter].filter(v => v !== 'all').length
+    + (sinceFrom || sinceTo ? 1 : 0);
+
   return (
     <MainLayout>
       <PageHeader 
@@ -160,6 +209,48 @@ const Partners: React.FC = () => {
         }
       />
 
+      {appMode ? (
+        <>
+          <AppSearchBar value={searchQuery} onChange={setSearchQuery} placeholder="Search name, company, service…" filterCount={filterCount} onOpenFilters={() => setFiltersOpen(true)} />
+          <AppCount shown={filteredPartners.length} total={partnersList.length} one="partner" many="partners" />
+          <AppFilterSheet
+            open={filtersOpen}
+            onOpenChange={setFiltersOpen}
+            dropdowns={filterDropdowns}
+            dateRange={
+              <>
+                <span className="col-span-2 text-sm text-muted-foreground">Partner since</span>
+                <span className="text-sm text-muted-foreground">from</span>
+                <Input type="date" value={sinceFrom} onChange={e => setSinceFrom(e.target.value)} className="h-10 bg-card" aria-label="Partner since from" />
+                <span className="text-sm text-muted-foreground">to</span>
+                <Input type="date" value={sinceTo} onChange={e => setSinceTo(e.target.value)} className="h-10 bg-card" aria-label="Partner since to" />
+                <span className="col-span-2 mt-2 text-sm text-muted-foreground">Sort by</span>
+                <div className="col-span-2 flex gap-2">
+                  <Select value={sortKey} onValueChange={v => setSortKey(v as PartnerSortKey)}>
+                    <SelectTrigger className="h-10 flex-1 bg-card" aria-label="Sort by"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {(Object.keys(PARTNER_SORT_LABELS) as PartnerSortKey[]).map(key => (
+                        <SelectItem key={key} value={key}>{PARTNER_SORT_LABELS[key]}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Button
+                    variant="outline"
+                    className="h-10 shrink-0"
+                    onClick={() => setSortDirection(d => (d === 'asc' ? 'desc' : 'asc'))}
+                  >
+                    {sortDirection === 'asc' ? <><ArrowUp className="mr-1 h-4 w-4" /> Ascending</> : <><ArrowDown className="mr-1 h-4 w-4" /> Descending</>}
+                  </Button>
+                </div>
+              </>
+            }
+            canClear={filtersSet}
+            onClear={clearFilters}
+            showLabel={`Show ${filteredPartners.length} partner${filteredPartners.length === 1 ? '' : 's'}`}
+          />
+        </>
+      ) : (
+        <>
       {/* Search & Filters */}
       <div className="flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-center gap-3 mb-6">
         <SearchInput
@@ -168,43 +259,7 @@ const Partners: React.FC = () => {
           placeholder="Search name, company, service…"
           className="w-full sm:w-64"
         />
-        <FilterDropdown
-          label="Partnership Type"
-          value={typeFilter}
-          onChange={setTypeFilter}
-          options={partnershipTypes}
-          placeholder="All Types"
-        />
-        <FilterDropdown
-          label="Status"
-          value={statusFilter}
-          onChange={setStatusFilter}
-          options={STATUS_OPTIONS}
-          placeholder="All Statuses"
-        />
-        {categoryOptions.length > 0 && (
-          <FilterDropdown
-            label="Category"
-            value={categoryFilter}
-            onChange={setCategoryFilter}
-            options={categoryOptions}
-            placeholder="All Categories"
-          />
-        )}
-        <FilterDropdown
-          label="Service"
-          value={serviceFilter}
-          onChange={setServiceFilter}
-          options={serviceOptions}
-          placeholder="All Services"
-        />
-        <FilterDropdown
-          label="License"
-          value={licenseFilter}
-          onChange={setLicenseFilter}
-          options={licenseOptions}
-          placeholder="All Licenses"
-        />
+        {filterDropdowns}
       </div>
 
       {/* Partner-since range and sorting */}
@@ -242,6 +297,8 @@ const Partners: React.FC = () => {
           {filteredPartners.length} of {partnersList.length} partner{partnersList.length === 1 ? '' : 's'}
         </span>
       </div>
+        </>
+      )}
 
       {/* Partners Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

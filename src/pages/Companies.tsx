@@ -9,12 +9,15 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useSales } from '@/contexts/SalesContext';
 import { CompanyForm } from '@/components/companies/CompanyForm';
 import { formatAed, isOpenStage } from '@/lib/pipeline';
+import AppRows from '@/components/app/AppRows';
+import { useAppMode } from '@/hooks/use-app-mode';
 
 const Companies: React.FC = () => {
   const { companies, contacts, deals, loading } = useSales();
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [formOpen, setFormOpen] = useState(false);
+  const appMode = useAppMode();
 
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -40,6 +43,20 @@ const Companies: React.FC = () => {
         action={<Button onClick={() => setFormOpen(true)}><Plus className="mr-2 h-4 w-4" />New company</Button>}
       />
       <SearchInput value={search} onChange={setSearch} placeholder="Search companies..." className="mb-4 w-full sm:w-72" />
+      {appMode ? (
+        <AppRows
+          empty={loading ? 'Loading…' : companies.length ? 'No companies match.' : 'No companies yet. Add the first one.'}
+          items={loading ? [] : rows.map(r => ({
+            key: r.company.id,
+            title: r.company.name,
+            lines: [
+              [r.company.industry, `${r.contacts} contact${r.contacts === 1 ? '' : 's'}`].filter(Boolean).join(', '),
+              r.openDeals ? `${r.openDeals} open deal${r.openDeals === 1 ? '' : 's'}, ${formatAed(r.openValue)}` : '',
+            ],
+            to: `/companies/${r.company.id}`,
+          }))}
+        />
+      ) : (
       <div className="overflow-x-auto rounded-xl border bg-card">
         <Table>
           <TableHeader>
@@ -68,6 +85,7 @@ const Companies: React.FC = () => {
           </TableBody>
         </Table>
       </div>
+      )}
       <CompanyForm open={formOpen} onOpenChange={setFormOpen} onSaved={id => navigate(`/companies/${id}`)} />
     </MainLayout>
   );
