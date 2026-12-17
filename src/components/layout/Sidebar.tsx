@@ -56,7 +56,7 @@ const Sidebar: React.FC = () => {
     { path: '/payments', icon: CreditCard, label: 'Payments & Subscriptions', roles: STAFF },
     { path: '/partners', icon: Handshake, label: 'Partners', roles: STAFF },
     { path: '/employees', icon: Users, label: 'Employees', roles: ['admin', 'manager'] },
-    { path: '/settings', icon: Settings, label: 'Settings', roles: STAFF },
+    { path: '/settings', icon: Settings, label: 'Settings', roles: [...STAFF, 'client'] },
   ];
 
   const filteredMenuItems = menuItems.filter(item =>

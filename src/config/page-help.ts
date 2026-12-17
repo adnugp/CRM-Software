@@ -229,6 +229,16 @@ const ENTRIES: HelpEntry[] = [
         'App Theme: choose light or dark mode, or follow your device.',
       ],
     },
+    client: {
+      id: 'settings-client',
+      title: 'Settings',
+      intro: 'Your name, photo and password.',
+      steps: [
+        'Profile Information: change your name or add a photo, then save.',
+        'Security & Access: change your password. You need your current one; if you forgot it, use "Forgot password?" on the sign-in page.',
+        'App Theme: choose light or dark mode, or follow your device.',
+      ],
+    },
   },
   {
     path: '/platform',

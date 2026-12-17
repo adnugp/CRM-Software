@@ -144,8 +144,9 @@ const App = () => {
                   <Employees />
                 </ProtectedRoute>
               } />
+              {/* Everyone, clients included: their profile, photo and password */}
               <Route path="/settings" element={
-                <ProtectedRoute>
+                <ProtectedRoute allowedRoles={['admin', 'user', 'manager', 'client']}>
                   <Settings />
                 </ProtectedRoute>
               } />

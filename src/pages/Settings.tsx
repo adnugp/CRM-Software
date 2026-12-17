@@ -462,7 +462,7 @@ const Settings: React.FC = () => {
                                         <h3 className="text-xl font-bold">{profileName}</h3>
                                         <p className="text-sm text-muted-foreground">{user?.email}</p>
                                         <div className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary capitalize mt-1">
-                                            {user?.role} Role
+                                            {user ? ROLE_LABELS[user.role] : ''}
                                         </div>
                                     </div>
                                     <input
@@ -528,7 +528,8 @@ const Settings: React.FC = () => {
                             </CardContent>
                         </Card>
 
-                        {/* Notifications Section */}
+                        {/* Notifications Section (tender emails: staff only) */}
+                        {user?.role !== 'client' && (
                         <Card className="overflow-hidden border-2 transition-all hover:border-primary/20">
                             <CardHeader className="bg-muted/30">
                                 <CardTitle className="flex items-center gap-2">
@@ -553,6 +554,7 @@ const Settings: React.FC = () => {
 
                             </CardContent>
                         </Card>
+                        )}
                     </div>
 
                     {/* Right Column: Security & Appearance */}
