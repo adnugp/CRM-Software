@@ -125,3 +125,10 @@ test('emails show the tender status in plain words', () => {
   assert.match(reminderMail({ ...t, status: 'running' }, 'Priya', 3, APP).text, /^Status: Running$/m);
   assert.match(assignedMail({ ...t, status: undefined }, 'Priya', APP).text, /^Status: —$/m);
 });
+
+test('a status that names a built-in property is treated as unknown', () => {
+  for (const status of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+    const mail = assignedMail({ id: 't1', name: 'X', status }, 'Priya', APP);
+    assert.match(mail.text, /^Status: —$/m, status);
+  }
+});

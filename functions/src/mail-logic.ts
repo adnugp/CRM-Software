@@ -104,7 +104,8 @@ function details(t: TenderData): [string, string][] {
     ['Entity', t.company || '—'],
     ['Platform', t.portal || '—'],
     ['Closing date', formatClosingDate(t.deadline)],
-    ['Status', (t.status && STATUS_WORDS[t.status]) || '—'],
+    // Own keys only: a typed status like "constructor" must not reach Object's built-ins.
+    ['Status', typeof t.status === 'string' && Object.hasOwn(STATUS_WORDS, t.status) ? STATUS_WORDS[t.status] : '—'],
     ['Assigned', team || '—'],
   ];
 }
