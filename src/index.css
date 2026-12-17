@@ -144,6 +144,19 @@
     font-size: 16px;
   }
 
+  /* A row of tabs wider than the phone scrolls sideways instead of widening
+     the page (which would push the bell and the tab bar off screen). */
+  .app-mode main [role='tablist'] {
+    max-width: 100%;
+    overflow-x: auto;
+    justify-content: flex-start;
+    scrollbar-width: none;
+  }
+
+  .app-mode main [role='tablist'] > * {
+    flex-shrink: 0;
+  }
+
   .app-mode h1,
   .app-mode h2,
   .app-mode .app-cond {

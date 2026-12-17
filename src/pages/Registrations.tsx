@@ -25,6 +25,9 @@ import { useWorkspace } from '@/contexts/WorkspaceContext';
 import { DivisionBadge } from '@/components/divisions/DivisionBadge';
 import { Registration } from '@/types';
 import { toast } from '@/hooks/use-toast';
+import { useAppMode } from '@/hooks/use-app-mode';
+import AppRegistrationList from '@/components/app/AppRegistrationList';
+import { AppActionSheet, AppCount, AppEmpty, AppFilterSheet, AppSearchBar } from '@/components/app/AppListParts';
 
 const EXPIRY_TEXT: Record<Exclude<ExpiryUrgency, ''>, string> = {
   soon: 'text-destructive',
@@ -71,6 +74,9 @@ const Registrations: React.FC = () => {
   const [editingRegistration, setEditingRegistration] = useState<Registration | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [registrationToDelete, setRegistrationToDelete] = useState<Registration | null>(null);
+  const appMode = useAppMode();
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [openRegistration, setOpenRegistration] = useState<Registration | null>(null);
 
 
   const canEdit = user?.role === 'admin' || user?.role === 'user' || user?.role === 'manager';
@@ -201,6 +207,75 @@ const Registrations: React.FC = () => {
 
 
 
+  // Shared by both layouts: the website shows them in rows, the phone app in its Filters panel.
+  const filterDropdowns = (
+    <>
+          <FilterDropdown
+            label="Company"
+            value={companyFilter}
+            onChange={setCompanyFilter}
+            options={companyOptions}
+            placeholder="All Companies"
+          />
+          {divisions.length > 0 && (
+            <FilterDropdown
+              label="Division"
+              value={divisionFilter}
+              onChange={setDivisionFilter}
+              options={divisionOptions}
+              placeholder="All Divisions"
+            />
+          )}
+          <FilterDropdown
+            label="Assignee"
+            value={assigneeFilter}
+            onChange={setAssigneeFilter}
+            options={assigneeOptions}
+            placeholder="All Assignees"
+          />
+          <FilterDropdown
+            label="Type"
+            value={typeFilter}
+            onChange={setTypeFilter}
+            options={typeOptions}
+            placeholder="All Types"
+          />
+          <FilterDropdown
+            label="Status"
+            value={statusFilter}
+            onChange={setStatusFilter}
+            options={STATUS_OPTIONS}
+            placeholder="All Statuses"
+          />
+          <FilterDropdown
+            label="Expiry"
+            value={expiryFilter}
+            onChange={setExpiryFilter}
+            options={EXPIRY_OPTIONS}
+            placeholder="Any Expiry"
+          />
+    </>
+  );
+  const dateRange = (
+    <>
+          <Select value={dateField} onValueChange={v => setDateField(v as DateField)}>
+            <SelectTrigger className="h-10 w-[180px] bg-card" aria-label="Date to filter by"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="expiryDate">Expiry date</SelectItem>
+              <SelectItem value="registrationDate">Registration date</SelectItem>
+            </SelectContent>
+          </Select>
+          <span className="text-sm text-muted-foreground">from</span>
+          <Input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="h-10 w-[160px] bg-card" aria-label="From date" />
+          <span className="text-sm text-muted-foreground">to</span>
+          <Input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="h-10 w-[160px] bg-card" aria-label="To date" />
+    </>
+  );
+  // How many filters are set, for the phone app's Filters button (search not counted).
+  const filterCount = [companyFilter, divisionFilter, assigneeFilter, typeFilter, statusFilter, expiryFilter]
+    .filter(v => v !== 'all').length + (dateFrom || dateTo ? 1 : 0);
+  const countOf = (status: string) => registrations.filter(r => r.status === status).length;
+
   return (
     <MainLayout>
       <PageHeader
@@ -219,6 +294,49 @@ const Registrations: React.FC = () => {
         )}
       />
 
+      {appMode ? (
+        <>
+          <p className="mb-4 flex flex-wrap gap-x-4 text-muted-foreground">
+            <span><b className="font-semibold text-foreground">{countOf('active')}</b> active</span>
+            <span><b className="font-semibold text-foreground">{countOf('pending')}</b> pending</span>
+            <span><b className="font-semibold text-foreground">{countOf('expired')}</b> expired</span>
+          </p>
+          <AppSearchBar value={searchQuery} onChange={setSearchQuery} placeholder="Search registrations..." filterCount={filterCount} onOpenFilters={() => setFiltersOpen(true)} />
+          <AppCount shown={filteredRegistrations.length} total={registrations.length} one="registration" many="registrations" />
+          {filteredRegistrations.length === 0 ? (
+            <AppEmpty>{loadErrors.registrations ? <LoadError what="registrations" /> : 'No registrations match your search and filters.'}</AppEmpty>
+          ) : (
+            <AppRegistrationList registrations={filteredRegistrations} today={today} onOpen={setOpenRegistration} />
+          )}
+          <AppFilterSheet
+            open={filtersOpen}
+            onOpenChange={setFiltersOpen}
+            dropdowns={filterDropdowns}
+            dateRange={dateRange}
+            canClear={filtersSet}
+            onClear={clearFilters}
+            showLabel={`Show ${filteredRegistrations.length} registration${filteredRegistrations.length === 1 ? '' : 's'}`}
+          />
+          <AppActionSheet
+            open={!!openRegistration}
+            onOpenChange={open => !open && setOpenRegistration(null)}
+            title={openRegistration?.name ?? ''}
+            subtitle={openRegistration?.company}
+            details={openRegistration ? [
+              { label: 'Type', value: openRegistration.type || '—' },
+              { label: 'Status', value: <StatusBadge status={openRegistration.status} variant="registration" /> },
+              { label: 'Registered', value: showDate(openRegistration.registrationDate) || '—' },
+              { label: 'Expires', value: showDate(openRegistration.expiryDate) || '—' },
+              { label: 'Assigned to', value: openRegistration.assignedToName || '—' },
+            ] : []}
+            actions={openRegistration && canEdit ? [
+              { label: 'Edit', onSelect: () => handleEdit(openRegistration) },
+              { label: 'Delete', onSelect: () => handleDelete(openRegistration), destructive: true },
+            ] : []}
+          />
+        </>
+      ) : (
+        <>
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
         <div className="rounded-xl border bg-card p-5 shadow-card animate-fade-in">
@@ -270,65 +388,12 @@ const Registrations: React.FC = () => {
           placeholder="Search registrations..."
           className="w-full sm:w-64"
         />
-        <FilterDropdown
-          label="Company"
-          value={companyFilter}
-          onChange={setCompanyFilter}
-          options={companyOptions}
-          placeholder="All Companies"
-        />
-        {divisions.length > 0 && (
-          <FilterDropdown
-            label="Division"
-            value={divisionFilter}
-            onChange={setDivisionFilter}
-            options={divisionOptions}
-            placeholder="All Divisions"
-          />
-        )}
-        <FilterDropdown
-          label="Assignee"
-          value={assigneeFilter}
-          onChange={setAssigneeFilter}
-          options={assigneeOptions}
-          placeholder="All Assignees"
-        />
-        <FilterDropdown
-          label="Type"
-          value={typeFilter}
-          onChange={setTypeFilter}
-          options={typeOptions}
-          placeholder="All Types"
-        />
-        <FilterDropdown
-          label="Status"
-          value={statusFilter}
-          onChange={setStatusFilter}
-          options={STATUS_OPTIONS}
-          placeholder="All Statuses"
-        />
-        <FilterDropdown
-          label="Expiry"
-          value={expiryFilter}
-          onChange={setExpiryFilter}
-          options={EXPIRY_OPTIONS}
-          placeholder="Any Expiry"
-        />
+        {filterDropdowns}
       </div>
 
       {/* Date range */}
       <div className="flex flex-wrap items-center gap-2 -mt-3 mb-6">
-        <Select value={dateField} onValueChange={v => setDateField(v as DateField)}>
-          <SelectTrigger className="h-10 w-[180px] bg-card" aria-label="Date to filter by"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="expiryDate">Expiry date</SelectItem>
-            <SelectItem value="registrationDate">Registration date</SelectItem>
-          </SelectContent>
-        </Select>
-        <span className="text-sm text-muted-foreground">from</span>
-        <Input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="h-10 w-[160px] bg-card" aria-label="From date" />
-        <span className="text-sm text-muted-foreground">to</span>
-        <Input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="h-10 w-[160px] bg-card" aria-label="To date" />
+        {dateRange}
         {filtersSet && (
           <Button variant="ghost" size="sm" onClick={clearFilters} className="h-10">
             <X className="mr-1 h-4 w-4" />
@@ -448,6 +513,8 @@ const Registrations: React.FC = () => {
           </div>
         )}
       </div>
+        </>
+      )}
 
       <RegistrationForm
         open={formOpen}

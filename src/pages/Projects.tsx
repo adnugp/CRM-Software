@@ -27,6 +27,9 @@ import { DivisionBadge } from '@/components/divisions/DivisionBadge';
 import { Project } from '@/types';
 import { toast } from '@/hooks/use-toast';
 import { canViewProject } from '@/lib/project-visibility';
+import { useAppMode } from '@/hooks/use-app-mode';
+import AppProjectList from '@/components/app/AppProjectList';
+import { AppActionSheet, AppCount, AppEmpty, AppFilterSheet, AppSearchBar } from '@/components/app/AppListParts';
 
 const statusOptions = [
   { value: 'running', label: 'Running' },
@@ -52,6 +55,9 @@ const Projects: React.FC = () => {
   const [documentDialogOpen, setDocumentDialogOpen] = useState(false);
   const [selectedProjectForDoc, setSelectedProjectForDoc] = useState<Project | null>(null);
   const [showCountId, setShowCountId] = useState<string | null>(null);
+  const appMode = useAppMode();
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [actionsFor, setActionsFor] = useState<Project | null>(null);
 
   const projectCounts = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -187,27 +193,9 @@ const Projects: React.FC = () => {
     await changeRecordList<DocumentFile>('projects', r.id, 'documents', current => removeDocument(current.length ? current : docsOfProject(r), doc.data));
   };
 
-  return (
-    <MainLayout>
-      <PageHeader
-        title="Projects"
-        description={isClient ? `Projects for ${user?.company}` : "Manage and track all your projects"}
-        action={!isClient && (
-          <Button className="gradient-primary text-primary-foreground" onClick={handleOpenForm}>
-            + New Project
-          </Button>
-        )}
-      />
-
-      {/* Search and Filters - Aligned in same row */}
-      {!isClient && (
-        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-6 animate-fade-in">
-          <SearchInput
-            value={searchQuery}
-            onChange={setSearchQuery}
-            placeholder="Search projects..."
-            className="w-full sm:w-64"
-          />
+  // Shared by both layouts: the website shows them in a row, the phone app in its Filters panel.
+  const filterDropdowns = (
+    <>
           <FilterDropdown
             label="Company"
             value={companyFilter}
@@ -238,6 +226,75 @@ const Projects: React.FC = () => {
             options={staffAssigneeOptions}
             placeholder="All Assignees"
           />
+    </>
+  );
+  const filterCount = [companyFilter, divisionFilter, statusFilter, assigneeFilter].filter(v => v !== 'all').length;
+  const clearFilters = () => {
+    setCompanyFilter('all');
+    setDivisionFilter('all');
+    setStatusFilter('all');
+    setAssigneeFilter('all');
+    setSearchQuery('');
+  };
+  const projectDocs = (p: Project) => p.documents?.length ? p.documents : (p.documentFile ? [p.documentFile] : []);
+
+  return (
+    <MainLayout>
+      <PageHeader
+        title="Projects"
+        description={isClient ? `Projects for ${user?.company}` : "Manage and track all your projects"}
+        action={!isClient && (
+          <Button className="gradient-primary text-primary-foreground" onClick={handleOpenForm}>
+            + New Project
+          </Button>
+        )}
+      />
+
+      {appMode ? (
+        <>
+          {!isClient && (
+            <AppSearchBar value={searchQuery} onChange={setSearchQuery} placeholder="Search projects..." filterCount={filterCount} onOpenFilters={() => setFiltersOpen(true)} />
+          )}
+          {!isClient && <AppCount shown={filteredProjects.length} total={projects.length} one="project" many="projects" />}
+          {filteredProjects.length === 0 ? (
+            <AppEmpty>{loadErrors.projects ? <LoadError what="projects" /> : isClient ? 'No projects yet.' : 'No projects match your search and filters.'}</AppEmpty>
+          ) : (
+            <AppProjectList projects={filteredProjects} onActions={isClient ? undefined : setActionsFor} />
+          )}
+          {!isClient && (
+            <AppFilterSheet
+              open={filtersOpen}
+              onOpenChange={setFiltersOpen}
+              dropdowns={filterDropdowns}
+              canClear={filterCount > 0 || !!searchQuery}
+              onClear={clearFilters}
+              showLabel={`Show ${filteredProjects.length} project${filteredProjects.length === 1 ? '' : 's'}`}
+            />
+          )}
+          <AppActionSheet
+            open={!!actionsFor}
+            onOpenChange={open => !open && setActionsFor(null)}
+            title={actionsFor?.name ?? ''}
+            subtitle={actionsFor ? [actionsFor.projectId, actionsFor.company].filter(Boolean).join(', ') : undefined}
+            actions={actionsFor ? [
+              { label: 'Edit', onSelect: () => handleEdit(actionsFor) },
+              { label: projectDocs(actionsFor).length ? `Documents (${projectDocs(actionsFor).length})` : 'Documents', onSelect: () => handleOpenDocumentDialog(actionsFor) },
+              { label: 'Delete', onSelect: () => handleDelete(actionsFor), destructive: true },
+            ] : []}
+          />
+        </>
+      ) : (
+        <>
+      {/* Search and Filters - Aligned in same row */}
+      {!isClient && (
+        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-6 animate-fade-in">
+          <SearchInput
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Search projects..."
+            className="w-full sm:w-64"
+          />
+          {filterDropdowns}
         </div>
       )}
 
@@ -394,6 +451,8 @@ const Projects: React.FC = () => {
           </div>
         )}
       </div>
+        </>
+      )}
 
       <ProjectForm
         open={formOpen}

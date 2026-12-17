@@ -1,32 +1,28 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import type { Tender } from '@/types';
 import StatusBadge from '@/components/ui/StatusBadge';
-import { Button } from '@/components/ui/button';
+import { useShowMore } from './use-show-more';
 import { closingUrgency } from '@/lib/tender-list';
 import { daysUntil } from '@/lib/tender-register';
 import { showDate } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 
-const PAGE = 20;
-
 // Same colour bands as the Home board: red ≤3 days, amber 4–7, green later, grey closed.
 const BAR: Record<string, string> = { soon: 'bg-destructive', week: 'bg-warning', later: 'bg-success' };
 const TEXT: Record<string, string> = { soon: 'text-destructive', week: 'text-warning', later: 'text-success' };
 
-/** The phone app's tender list: one tappable row per tender, newest page added on request. */
+/** The phone app's tender list: one tappable row per tender, 20 at a time. */
 const AppTenderList: React.FC<{
   tenders: Tender[];
   today: string;
   onOpen: (tender: Tender) => void;
 }> = ({ tenders, today, onOpen }) => {
-  const [shown, setShown] = useState(PAGE);
-  // A new search or filter starts from the top again.
-  useEffect(() => setShown(PAGE), [tenders]);
+  const { visible, more } = useShowMore(tenders);
 
   return (
     <div>
       <ul className="overflow-hidden rounded-xl border bg-card">
-        {tenders.slice(0, shown).map(t => {
+        {visible.map(t => {
           const urgency = closingUrgency(t.deadline, today);
           const days = daysUntil(t.deadline, today);
           const open = days !== null && days >= 0;
@@ -63,11 +59,7 @@ const AppTenderList: React.FC<{
           );
         })}
       </ul>
-      {tenders.length > shown && (
-        <Button variant="outline" className="mt-3 h-12 w-full text-base" onClick={() => setShown(n => n + PAGE)}>
-          Show {Math.min(PAGE, tenders.length - shown)} more
-        </Button>
-      )}
+      {more}
     </div>
   );
 };

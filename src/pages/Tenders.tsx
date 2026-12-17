@@ -17,7 +17,7 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import FilterDropdown from '@/components/ui/FilterDropdown';
 import AppTenderList from '@/components/app/AppTenderList';
 import { useAppMode } from '@/hooks/use-app-mode';
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { AppCount, AppEmpty, AppFilterSheet, AppSearchBar } from '@/components/app/AppListParts';
 import SearchInput from '@/components/ui/SearchInput';
 import DeleteConfirmDialog from '@/components/ui/DeleteConfirmDialog';
 import MultiDocumentUpload from '@/components/ui/MultiDocumentUpload';
@@ -380,41 +380,22 @@ const Tenders: React.FC = () => {
       {appMode ? (
         <>
           {/* Phone app: search, then every filter folded into one panel. */}
-          <div className="mb-3 flex gap-2">
-            <SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="Search tenders..." className="min-w-0 flex-1" />
-            <Button variant="outline" className="h-10 shrink-0" onClick={() => setFiltersOpen(true)} aria-haspopup="dialog">
-              Filters{filterCount > 0 && <span className="ml-1.5 rounded-full bg-primary px-1.5 text-xs text-primary-foreground">{filterCount}</span>}
-            </Button>
-          </div>
-          <p className="mb-3 text-sm text-muted-foreground">
-            {filteredTenders.length} of {tenders.length} tender{tenders.length === 1 ? '' : 's'}
-          </p>
+          <AppSearchBar value={searchQuery} onChange={setSearchQuery} placeholder="Search tenders..." filterCount={filterCount} onOpenFilters={() => setFiltersOpen(true)} />
+          <AppCount shown={filteredTenders.length} total={tenders.length} one="tender" many="tenders" />
           {filteredTenders.length === 0 ? (
-            <div className="rounded-xl border bg-card p-8 text-center text-muted-foreground">
-              {loadErrors.tenders ? <LoadError what="tenders" /> : 'No tenders match your search and filters.'}
-            </div>
+            <AppEmpty>{loadErrors.tenders ? <LoadError what="tenders" /> : 'No tenders match your search and filters.'}</AppEmpty>
           ) : (
             <AppTenderList tenders={filteredTenders} today={today} onOpen={setDetailTender} />
           )}
-          <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
-            <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-2xl pb-[calc(1rem+env(safe-area-inset-bottom))]">
-              <SheetHeader className="text-left">
-                <SheetTitle>Filters</SheetTitle>
-              </SheetHeader>
-              <div className="mt-4 grid gap-3 [&>*]:!w-full">
-                {filterDropdowns}
-              </div>
-              <div className="mt-4 grid grid-cols-[2.5rem_1fr] items-center gap-2 [&_button[role=combobox]]:col-span-2 [&_button[role=combobox]]:!w-full [&_input]:!w-full">
-                {dateRange}
-              </div>
-              <div className="mt-6 flex gap-2">
-                <Button variant="outline" className="h-12 flex-1" onClick={clearFilters} disabled={!filtersSet}>Clear filters</Button>
-                <Button className="h-12 flex-1" onClick={() => setFiltersOpen(false)}>
-                  Show {filteredTenders.length} tender{filteredTenders.length === 1 ? '' : 's'}
-                </Button>
-              </div>
-            </SheetContent>
-          </Sheet>
+          <AppFilterSheet
+            open={filtersOpen}
+            onOpenChange={setFiltersOpen}
+            dropdowns={filterDropdowns}
+            dateRange={dateRange}
+            canClear={filtersSet}
+            onClear={clearFilters}
+            showLabel={`Show ${filteredTenders.length} tender${filteredTenders.length === 1 ? '' : 's'}`}
+          />
         </>
       ) : (
         <>
