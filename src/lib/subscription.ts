@@ -40,6 +40,19 @@ export function workspaceAccess(ws: BillingFields | null | undefined, now: Date)
   return { state: 'active', canWrite: true, daysLeft: null };
 }
 
+/**
+ * How long until workspaceAccess() could give a different answer for the
+ * same company: when the trial ends, or sooner when "N days left" ticks down.
+ * null when nothing changes with time (paid, suspended or already ended).
+ * The extra second makes sure the re-check lands just after the change.
+ */
+export function msUntilAccessChange(ws: BillingFields | null | undefined, now: Date): number | null {
+  if (ws?.status !== 'trial' || !ws.trialEndsAt) return null;
+  const msLeft = ws.trialEndsAt.getTime() - now.getTime();
+  if (msLeft <= 0) return null;
+  return (msLeft % DAY_MS || DAY_MS) + 1000;
+}
+
 /** Staff places still free, counting pending staff invites as taken. null = unlimited. */
 export function staffSeatsLeft(ws: BillingFields | null | undefined, pendingStaffInvites: number): number | null {
   const limit = ws?.staffLimit ?? 0;

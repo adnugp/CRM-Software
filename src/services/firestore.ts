@@ -346,6 +346,18 @@ export const getWorkspace = async (wsId: string): Promise<Workspace | null> => {
   return snapshot.exists() ? toWorkspace(snapshot.id, snapshot.data()) : null;
 };
 
+// The company record, live: a suspension or a trial extension reaches open tabs.
+export const subscribeWorkspace = (
+  wsId: string,
+  onChange: (ws: Workspace | null) => void,
+  onError: (error: Error) => void,
+): (() => void) =>
+  onSnapshot(
+    doc(db, 'workspaces', wsId),
+    snapshot => onChange(snapshot.exists() ? toWorkspace(snapshot.id, snapshot.data()) : null),
+    onError,
+  );
+
 // Billing contact and period (company admins and the super admin only).
 export const getWorkspaceBilling = async (wsId: string): Promise<WorkspaceBilling | null> => {
   const snapshot = await getDoc(doc(db, 'workspaces', wsId, 'private', 'billing'));

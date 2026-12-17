@@ -116,3 +116,12 @@ test('isDocId accepts only plain record ids', () => {
 test('newAssignees ignores malformed ids', () => {
   assert.deepEqual(newAssignees(null, { assignedTo: 'a/b', assignedTo2: 'ok' }), ['ok']);
 });
+
+test('emails show the tender status in plain words', () => {
+  const t = { id: 't1', name: 'Solar canopy', deadline: '2026-12-20', status: 'to-be-evaluated' };
+  const mail = assignedMail(t, 'Priya', APP);
+  assert.match(mail.text, /^Status: To be evaluated$/m);
+  assert.match(mail.html, />Status<.*>To be evaluated</s);
+  assert.match(reminderMail({ ...t, status: 'running' }, 'Priya', 3, APP).text, /^Status: Running$/m);
+  assert.match(assignedMail({ ...t, status: undefined }, 'Priya', APP).text, /^Status: —$/m);
+});

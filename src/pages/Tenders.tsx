@@ -99,11 +99,19 @@ const Tenders: React.FC = () => {
   useEffect(() => {
     if (!linkedTenderId || loading.tenders) return;
     const linked = tenders.find(t => t.id === linkedTenderId);
-    if (linked) setDetailTender(linked);
+    if (linked) {
+      setDetailTender(linked);
+    } else if (!loadErrors.tenders) {
+      // The email was sent before the tender was deleted.
+      toast({
+        title: 'Tender not found',
+        description: 'The tender in that link is no longer in the CRM. Someone may have deleted it.',
+      });
+    }
     const next = new URLSearchParams(searchParams);
     next.delete('tender');
     setSearchParams(next, { replace: true });
-  }, [linkedTenderId, loading.tenders, tenders, searchParams, setSearchParams]);
+  }, [linkedTenderId, loading.tenders, loadErrors.tenders, tenders, searchParams, setSearchParams]);
   const today = todayIso();
 
   const canEdit = user?.role === 'admin' || user?.role === 'user' || user?.role === 'manager';

@@ -12,7 +12,7 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { assignedMail, inviteMail, isDocId, todayInDubai, newAssignees, sendOnce, sendToEach, uploadSummaryMail, type TenderData } from './mail-logic.js';
 import { SECRETS, appUrl, claim, deliverer, release, senderName } from './delivery.js';
 import { recipient } from './recipients.js';
-import { runReminders } from './reminders.js';
+import { runReminders, sweepMailRequests } from './reminders.js';
 import { notHeldElsewhere, removedFiles } from './storage-cleanup.js';
 
 initializeApp();
@@ -80,6 +80,9 @@ export const onMailRequestCreated = onDocumentCreated(
         release(db),
       );
     });
+    // Every summary has gone out (sendToEach throws if any failed, so a retry
+    // keeps the request): the request has done its job.
+    await event.data?.ref.delete();
   },
 );
 
@@ -148,6 +151,12 @@ export const dailyTenderReminders = onSchedule(
   async () => {
     const counts = await runReminders(db, new Date());
     logger.info('Tender reminders', counts);
+    // Housekeeping; a failure here must not stop or retry the reminders.
+    try {
+      logger.info('Old upload-summary requests deleted', { count: await sweepMailRequests(db, new Date()) });
+    } catch (error) {
+      logger.warn('Could not delete old upload-summary requests', { error: String(error) });
+    }
     if (counts.failed) throw new Error(`${counts.failed} tender reminders failed`);
   },
 );

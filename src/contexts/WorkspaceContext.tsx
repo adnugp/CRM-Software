@@ -1,9 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Building2, LogOut, MailCheck } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { getWorkspace, updateWorkspace as saveWorkspace } from '@/services/firestore';
+import { getWorkspace, subscribeWorkspace, updateWorkspace as saveWorkspace } from '@/services/firestore';
 import { brandThemeCss } from '@/lib/workspace';
-import { workspaceAccess, type WorkspaceAccess } from '@/lib/subscription';
+import { msUntilAccessChange, workspaceAccess, type WorkspaceAccess } from '@/lib/subscription';
 import { Button } from '@/components/ui/button';
 import { FullPageLoader } from '@/components/ProtectedRoute';
 import type { Division, Workspace } from '@/types';
@@ -121,21 +121,38 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const loading = authLoading || (!!wsId && loaded.forId !== wsId);
   const workspace = wsId && loaded.forId === wsId ? loaded.workspace : null;
 
+  // Live, so a suspension or a trial extension shows without a reload.
   useEffect(() => {
     if (authLoading || !wsId) return;
-    let cancelled = false;
-    getWorkspace(wsId)
-      .catch(error => {
+    return subscribeWorkspace(
+      wsId,
+      ws => setLoaded({ forId: wsId, workspace: ws }),
+      error => {
         console.error('Error loading workspace:', error);
-        return null;
-      })
-      .then(ws => {
-        if (!cancelled) setLoaded({ forId: wsId, workspace: ws });
-      });
-    return () => {
-      cancelled = true;
-    };
+        // Before the first load this shows the "couldn't load" page; after it,
+        // keep what we have rather than throwing the person out mid-task.
+        setLoaded(prev => (prev.forId === wsId ? prev : { forId: wsId, workspace: null }));
+      },
+    );
   }, [authLoading, wsId]);
+
+  // Re-check access as time passes: when the trial ends (the app turns
+  // read-only there and then) and when "N days left" ticks down. Timers pause
+  // while a computer sleeps, so also re-check when the tab comes back.
+  const [now, setNow] = useState(() => new Date());
+  const delay = msUntilAccessChange(workspace, now);
+  useEffect(() => {
+    // setTimeout can't wait longer than about 24.8 days, so cap it at a day.
+    const timer = delay === null ? undefined : window.setTimeout(() => setNow(new Date()), Math.min(delay, 24 * 60 * 60 * 1000));
+    const recheck = () => { if (document.visibilityState === 'visible') setNow(new Date()); };
+    document.addEventListener('visibilitychange', recheck);
+    window.addEventListener('focus', recheck);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', recheck);
+      window.removeEventListener('focus', recheck);
+    };
+  }, [delay]);
 
   useEffect(() => {
     applyBrandColor(workspace?.brandColor);
@@ -163,11 +180,11 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       divisions,
       divisionById: (id?: string) => (id ? divisions.find(d => d.id === id) : undefined),
       updateWorkspace,
-      access: workspaceAccess(workspace, new Date()),
+      access: workspaceAccess(workspace, now),
       reloadWorkspace,
       loading,
     };
-  }, [workspace, updateWorkspace, reloadWorkspace, loading]);
+  }, [workspace, updateWorkspace, reloadWorkspace, loading, now]);
 
   if (user && !authLoading) {
     if (loading) return <FullPageLoader />;

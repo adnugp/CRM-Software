@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   isStaffRole, addDays, workspaceAccess, staffSeatsLeft, inviteState,
-  accessLabel, readOnlyMessage, extendedTrialEnd,
+  accessLabel, readOnlyMessage, extendedTrialEnd, msUntilAccessChange,
 } from '../../src/lib/subscription.ts';
 import { PLANS, planById, TRIAL_DAYS, INVITE_DAYS } from '../../src/config/plans.ts';
 
@@ -76,4 +76,24 @@ test('plans config', () => {
   assert.equal(planById('nope'), undefined);
   assert.equal(TRIAL_DAYS, 60);
   assert.equal(INVITE_DAYS, 7);
+});
+
+test('re-checks access when the trial ends, and each time the days-left count changes', () => {
+  const H = 60 * 60 * 1000;
+  // 2 days 5 hours left: "3 days left" becomes "2 days left" in 5 hours.
+  const in2d5h = new Date(now.getTime() + 2 * 24 * H + 5 * H);
+  assert.equal(msUntilAccessChange({ status: 'trial', trialEndsAt: in2d5h }, now), 5 * H + 1000);
+  // Under a day left: the next change is the trial ending.
+  const in3h = new Date(now.getTime() + 3 * H);
+  assert.equal(msUntilAccessChange({ status: 'trial', trialEndsAt: in3h }, now), 3 * H + 1000);
+  // Exactly 2 days left: the count changes a full day from now.
+  const in2d = new Date(now.getTime() + 2 * 24 * H);
+  assert.equal(msUntilAccessChange({ status: 'trial', trialEndsAt: in2d }, now), 24 * H + 1000);
+});
+
+test('nothing to re-check for paid, suspended or already-ended companies', () => {
+  assert.equal(msUntilAccessChange({ status: 'active' }, now), null);
+  assert.equal(msUntilAccessChange({ status: 'suspended' }, now), null);
+  assert.equal(msUntilAccessChange({ status: 'trial', trialEndsAt: new Date(now.getTime() - 1000) }, now), null);
+  assert.equal(msUntilAccessChange(null, now), null);
 });

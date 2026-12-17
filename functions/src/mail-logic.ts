@@ -86,6 +86,16 @@ const escape = (value: string) =>
 
 const tenderLink = (appUrl: string, id: string) => `${appUrl}/tenders?tender=${encodeURIComponent(id)}`;
 
+// Same words as STATUS_LABELS in src/lib/tender-register.ts (this file has no imports).
+const STATUS_WORDS: Record<string, string> = {
+  running: 'Running',
+  submitted: 'Submitted',
+  'to-be-evaluated': 'To be evaluated',
+  winner: 'Winner',
+  awarded: 'Awarded',
+  cancelled: 'Cancelled',
+};
+
 function details(t: TenderData): [string, string][] {
   const team = [t.assignedToName, t.assignedTo2Name].filter(Boolean).join(', ');
   return [
@@ -94,6 +104,7 @@ function details(t: TenderData): [string, string][] {
     ['Entity', t.company || '—'],
     ['Platform', t.portal || '—'],
     ['Closing date', formatClosingDate(t.deadline)],
+    ['Status', (t.status && STATUS_WORDS[t.status]) || '—'],
     ['Assigned', team || '—'],
   ];
 }

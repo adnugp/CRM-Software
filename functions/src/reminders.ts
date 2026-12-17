@@ -47,3 +47,26 @@ export async function runReminders(db: Firestore, now: Date): Promise<{ sent: nu
   }
   return counts;
 }
+
+/** Upload-summary requests older than this are deleted by the daily job. */
+const MAIL_REQUEST_DAYS = 7;
+
+/**
+ * Deletes leftover upload-summary requests: ones from before requests were
+ * deleted after sending, and any whose emails never went out after all
+ * retries. Their "send once" records stay, so nothing is resent.
+ */
+export async function sweepMailRequests(db: Firestore, now: Date): Promise<number> {
+  const cutoff = new Date(now.getTime() - MAIL_REQUEST_DAYS * 24 * 60 * 60 * 1000);
+  let deleted = 0;
+  const workspaces = await db.collection('workspaces').get();
+  for (const ws of workspaces.docs) {
+    const old = await db.collection(`workspaces/${ws.id}/mailRequests`).where('createdAt', '<', cutoff).limit(500).get();
+    if (old.empty) continue;
+    const batch = db.batch();
+    old.docs.forEach(doc => batch.delete(doc.ref));
+    await batch.commit();
+    deleted += old.size;
+  }
+  return deleted;
+}
