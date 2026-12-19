@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.projectdesk.crm",
+      "sha256_cert_fingerprints": ["7D:8E:0A:7D:8C:4B:D3:67:D3:62:A5:C1:79:C2:2E:6C:9C:51:ED:CB:34:F9:4B:23:08:BD:4A:51:DE:7A:3A:47"]
+    }
+  }
+]
