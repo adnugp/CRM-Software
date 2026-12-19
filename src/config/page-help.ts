@@ -203,6 +203,20 @@ const ENTRIES: HelpEntry[] = [
     },
   },
   {
+    path: '/team',
+    staff: {
+      id: 'team',
+      title: 'Team',
+      intro: 'How many tenders each person is working on, has submitted and has had close.',
+      steps: [
+        'Each row is one person. A tender with two assignees counts for both of them.',
+        '"Working on" counts Running tenders. "Closed" counts tenders whose closing date passed while they were still Running.',
+        'Click a number to open the Tenders page showing just those tenders.',
+        'Only managers and admins can see this page.',
+      ],
+    },
+  },
+  {
     path: '/employees',
     staff: {
       id: 'employees',

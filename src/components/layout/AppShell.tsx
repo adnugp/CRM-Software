@@ -19,6 +19,7 @@ import {
   Target,
   Users,
   type LucideIcon,
+  BarChart3,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { cn } from '@/lib/utils';
@@ -50,6 +51,7 @@ const MORE: Item[] = [
   { path: '/files', icon: Files, label: 'Files', roles: STAFF },
   { path: '/payments', icon: CreditCard, label: 'Payments', roles: STAFF },
   { path: '/partners', icon: Handshake, label: 'Partners', roles: STAFF },
+  { path: '/team', icon: BarChart3, label: 'Team', roles: ['admin', 'manager'] },
   { path: '/employees', icon: Users, label: 'Employees', roles: ['admin', 'manager'] },
   { path: '/settings', icon: Settings, label: 'Settings', roles: STAFF },
 ];

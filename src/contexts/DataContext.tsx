@@ -1,5 +1,5 @@
 import { withLiveStatus } from '@/lib/registration-list';
-import { todayIso } from '@/lib/tender-register';
+import { liveTenderStatus, statusToSave, todayIso } from '@/lib/tender-register';
 import React, { createContext, useCallback, useContext, useMemo, useState, useEffect, useRef, ReactNode } from 'react';
 import {
   listenCollection, listenProjectsForClient, listenProjectCosts,
@@ -343,7 +343,8 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     field: 'tasks' | 'documents' | 'teamMembers', change: ListChange<T>,
   ) => changeListOnRecord<T>(workspaceId, collectionName, id, field, change);
 
-  const handleAddTender = async (tender: Omit<Tender, 'id'>) => {
+  const handleAddTender = async (input: Omit<Tender, 'id'>) => {
+    const tender = { ...input, status: statusToSave(input.status, input.deadline, todayIso()) as Tender['status'] };
     const id = await addTender(workspaceId, tender);
 
     // Auto-create Project if Tender is Awarded on creation
@@ -390,8 +391,12 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     return id;
   };
 
-  const handleUpdateTender = async (id: string, tender: Partial<Tender>) => {
+  const handleUpdateTender = async (id: string, input: Partial<Tender>) => {
     const existingTender = tenders.find(t => t.id === id);
+    // A Closed that the closing date already gives is stored as Running (statusToSave).
+    const tender = input.status
+      ? { ...input, status: statusToSave(input.status, input.deadline ?? existingTender?.deadline, todayIso(), existingTender) as Tender['status'] }
+      : input;
     if (!existingTender) {
       await updateTender(workspaceId, id, tender);
       return;
@@ -525,15 +530,21 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     await deleteFile(workspaceId, id);
   };
 
+  // Running tenders past their closing date show as Closed everywhere.
+  const today = todayIso();
+  const shownTenders = useMemo(
+    () => tenders.map(t => liveTenderStatus(t, today)),
+    [tenders, today],
+  );
+
   const stats = {
     activeProjects: projects.filter(p => ['running', 'in-progress'].includes(p.status)).length,
-    openTenders: tenders.filter(t => t.status === 'running').length,
+    openTenders: shownTenders.filter(t => t.status === 'running').length,
     pendingPayments: payments.filter(p => p.status === 'pending').length,
     totalProjectsAndTenders: projects.length + tenders.length,
   };
 
   // Active registrations past their expiry date show as Expired everywhere.
-  const today = todayIso();
   const shownRegistrations = useMemo(
     () => registrations.map(r => withLiveStatus(r, today)),
     [registrations, today],
@@ -542,7 +553,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   return (
     <DataContext.Provider value={{
       projects,
-      tenders,
+      tenders: shownTenders,
       employees,
       registrations: shownRegistrations,
       payments,

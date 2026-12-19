@@ -94,10 +94,14 @@ const STATUS_WORDS: Record<string, string> = {
   winner: 'Winner',
   awarded: 'Awarded',
   cancelled: 'Cancelled',
+  closed: 'Closed',
 };
 
-function details(t: TenderData): [string, string][] {
+/** With today given, a running tender past its closing date shows as Closed (as in the app). */
+function details(t: TenderData, today?: string): [string, string][] {
   const team = [t.assignedToName, t.assignedTo2Name].filter(Boolean).join(', ');
+  const pastClosing = today !== undefined && typeof t.deadline === 'string' && (daysUntil(t.deadline, today) ?? 0) < 0;
+  const status = t.status === 'running' && pastClosing ? 'closed' : t.status;
   return [
     ['Tender number', t.rfqCode || '—'],
     ['Tender name', t.name || '—'],
@@ -105,7 +109,7 @@ function details(t: TenderData): [string, string][] {
     ['Platform', t.portal || '—'],
     ['Closing date', formatClosingDate(t.deadline)],
     // Own keys only: a typed status like "constructor" must not reach Object's built-ins.
-    ['Status', typeof t.status === 'string' && Object.hasOwn(STATUS_WORDS, t.status) ? STATUS_WORDS[t.status] : '—'],
+    ['Status', typeof status === 'string' && Object.hasOwn(STATUS_WORDS, status) ? STATUS_WORDS[status] : '—'],
     ['Assigned', team || '—'],
   ];
 }
@@ -126,9 +130,9 @@ function build(subject: string, person: string, intro: string, rows: [string, st
   return { subject, text, html };
 }
 
-export function assignedMail(t: TenderData & { id: string }, person: string, appUrl: string): Mail {
+export function assignedMail(t: TenderData & { id: string }, person: string, appUrl: string, today = todayInDubai(new Date())): Mail {
   return build(`Tender assigned to you: ${t.name ?? ''}`, person,
-    'A tender has been assigned to you.', details(t), tenderLink(appUrl, t.id), 'Open the tender');
+    'A tender has been assigned to you.', details(t, today), tenderLink(appUrl, t.id), 'Open the tender');
 }
 
 export function reminderMail(t: TenderData & { id: string }, person: string, stage: 7 | 3 | 1, appUrl: string): Mail {

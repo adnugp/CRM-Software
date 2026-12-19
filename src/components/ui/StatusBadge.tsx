@@ -20,6 +20,7 @@ const statusStyles: Record<string, Record<string, string>> = {
     'to-be-evaluated': 'bg-amber-500/10 text-amber-600 border-amber-500/20 dark:text-amber-400',
     'winner': 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20 dark:text-emerald-400',
     'awarded': 'bg-success/10 text-success border-success/20',
+    'closed': 'bg-muted text-muted-foreground border-border',
   },
   registration: {
     'active': 'bg-success/10 text-success border-success/20',

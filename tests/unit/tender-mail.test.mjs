@@ -132,3 +132,10 @@ test('a status that names a built-in property is treated as unknown', () => {
     assert.match(mail.text, /^Status: —$/m, status);
   }
 });
+
+test('an assignment email shows a running tender past its closing date as Closed', () => {
+  const t = { id: 't1', name: 'Old works', deadline: '2026-12-10', status: 'running' };
+  assert.match(assignedMail(t, 'Priya', APP, '2026-12-19').text, /^Status: Closed$/m);
+  assert.match(assignedMail({ ...t, deadline: '2026-12-19' }, 'Priya', APP, '2026-12-19').text, /^Status: Running$/m);
+  assert.match(assignedMail({ ...t, status: 'closed', deadline: '2027-01-01' }, 'Priya', APP, '2026-12-19').text, /^Status: Closed$/m);
+});

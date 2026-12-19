@@ -2,7 +2,7 @@
 // spreadsheet (see docs/superpowers/specs/2026-12-14-tender-register-and-excel-upload-design.md).
 // No imports, so the unit tests load it directly.
 
-export type TenderStatus = 'running' | 'submitted' | 'to-be-evaluated' | 'winner' | 'awarded' | 'cancelled';
+export type TenderStatus = 'running' | 'submitted' | 'to-be-evaluated' | 'winner' | 'awarded' | 'cancelled' | 'closed';
 
 export const STATUS_LABELS: Record<TenderStatus, string> = {
   running: 'Running',
@@ -11,6 +11,7 @@ export const STATUS_LABELS: Record<TenderStatus, string> = {
   winner: 'Winner',
   awarded: 'Awarded',
   cancelled: 'Cancelled',
+  closed: 'Closed',
 };
 
 export const PAYMENT_LABELS = { paid: 'Paid', unpaid: 'Unpaid' } as const;
@@ -95,6 +96,33 @@ export function formatTenderDate(date: string | undefined): string {
 }
 
 /** Today's date on this device, as YYYY-MM-DD. */
+/**
+ * A running tender whose closing date has passed shows as Closed, without
+ * anyone editing it. Every other status stays as saved, and moving the closing
+ * date later makes it Running again by itself.
+ */
+export function liveTenderStatus<T extends { status: string; deadline?: string }>(tender: T, today: string): T {
+  if (tender.status !== 'running') return tender;
+  const days = daysUntil(tender.deadline, today);
+  return days !== null && days < 0 ? { ...tender, status: 'closed' } : tender;
+}
+
+/**
+ * The status to store when a tender is saved. A Closed that only the date rule
+ * gave (the tender is stored as Running) stays stored as Running, so moving the
+ * closing date later reopens it; Closed chosen for an open tender is kept.
+ * `was` is the tender as stored before this edit, when there is one.
+ */
+export function statusToSave(
+  status: string, deadline: string | undefined, today: string,
+  was?: { status: string; deadline?: string },
+): string {
+  if (status !== 'closed') return status;
+  if (was?.status === 'running' && liveTenderStatus(was, today).status === 'closed') return 'running';
+  const days = daysUntil(deadline, today);
+  return days !== null && days < 0 ? 'running' : 'closed';
+}
+
 export function todayIso(): string {
   const now = new Date();
   return isoOf(now.getFullYear(), now.getMonth() + 1, now.getDate());
@@ -172,6 +200,7 @@ const STATUS_WORDS: Record<string, TenderStatus> = {
   submitted: 'submitted', tobeevaluated: 'to-be-evaluated',
   won: 'winner', winner: 'winner', awarded: 'awarded',
   lost: 'cancelled', cancelled: 'cancelled', canceled: 'cancelled',
+  closed: 'closed',
 };
 const BID_BOND_WORDS: Record<string, boolean> = { yes: true, y: true, true: true, no: false, n: false, false: false };
 

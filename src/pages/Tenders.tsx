@@ -72,8 +72,9 @@ const Tenders: React.FC = () => {
   const [divisionFilter, setDivisionFilter] = useState('all');
   const { divisions, divisionById } = useWorkspace();
   const divisionOptions = divisions.map(d => ({ value: d.id, label: d.name }));
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [assigneeFilter, setAssigneeFilter] = useState('all');
+  // ?status= and ?assignee= open the list already filtered (links from the Team dashboard).
+  const [statusFilter, setStatusFilter] = useState(() => searchParams.get('status') || 'all');
+  const [assigneeFilter, setAssigneeFilter] = useState(() => searchParams.get('assignee') || 'all');
   const [priorityFilter, setPriorityFilter] = useState('all');
   const [platformFilter, setPlatformFilter] = useState('all');
   const [paymentFilter, setPaymentFilter] = useState('all');

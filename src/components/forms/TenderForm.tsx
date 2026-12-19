@@ -51,7 +51,7 @@ const tenderSchema = z.object({
   company: z.string().max(TEXT_LIMITS.company, `Entity must be at most ${TEXT_LIMITS.company} characters`).optional(),
   clientId: z.string().optional(),
   divisionId: z.string().optional(),
-  status: z.enum(['running', 'submitted', 'cancelled', 'to-be-evaluated', 'winner', 'awarded']),
+  status: z.enum(['running', 'submitted', 'cancelled', 'to-be-evaluated', 'winner', 'awarded', 'closed']),
   assignedTo: z.string().min(1, 'Assignee is required'),
   assignedTo2: z.string(),
   deadline: z.string().optional(),

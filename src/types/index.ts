@@ -162,7 +162,8 @@ export interface Tender {
   portal?: string;
   /** Division of the workspace this record belongs to (optional). */
   divisionId?: string;
-  status: 'running' | 'submitted' | 'cancelled' | 'to-be-evaluated' | 'winner' | 'awarded';
+  /** 'closed' = a running tender past its closing date (shown by liveTenderStatus), or set by hand. */
+  status: 'running' | 'submitted' | 'cancelled' | 'to-be-evaluated' | 'winner' | 'awarded' | 'closed';
   assignedTo: string;
   assignedToName: string;
   deadline: string;

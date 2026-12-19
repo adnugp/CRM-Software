@@ -23,6 +23,7 @@ const Files = lazy(() => import("./pages/Files"));
 const Payments = lazy(() => import("./pages/Payments"));
 const Partners = lazy(() => import("./pages/Partners"));
 const Employees = lazy(() => import("./pages/Employees"));
+const TeamDashboard = lazy(() => import("./pages/TeamDashboard"));
 const ProjectManagement = lazy(() => import("./pages/ProjectManagement"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const Settings = lazy(() => import("./pages/Settings"));
@@ -142,6 +143,12 @@ const App = () => {
               <Route path="/employees" element={
                 <ProtectedRoute allowedRoles={['admin', 'manager']}>
                   <Employees />
+                </ProtectedRoute>
+              } />
+              {/* The team's tenders, per person (managers and admins) */}
+              <Route path="/team" element={
+                <ProtectedRoute allowedRoles={['admin', 'manager']}>
+                  <TeamDashboard />
                 </ProtectedRoute>
               } />
               {/* Everyone, clients included: their profile, photo and password */}

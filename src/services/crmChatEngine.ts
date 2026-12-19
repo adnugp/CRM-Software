@@ -180,6 +180,7 @@ function buildSections(data: CrmData): Section[] {
         ['to-be-evaluated', ['to-be-evaluated', 'to be evaluated', 'evaluation', 'evaluate']],
         ['winner', ['winner', 'won', 'win']],
         ['awarded', ['awarded', 'award']],
+        ['closed', ['closed', 'expired', 'past closing']],
       ],
       statusOf: (x) => str(t(x).status),
       dateOf: (x) => t(x).deadline,
